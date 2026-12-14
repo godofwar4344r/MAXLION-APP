@@ -55,7 +55,24 @@ class VirtualInverterState:
     err3pv_code: int = 0
     dc_state_bits: int = DEFAULT_DC_STATE
     tick: int = 0
+    sync_clock: bool = False
+    recent_clients: deque[dict[str, str]] = field(default_factory=lambda: deque(maxlen=12), repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def record_client(self, ip: str, method: str, path: str, status: int) -> None:
+        ts = datetime.now().strftime("%H:%M:%S")
+        with self._lock:
+            self.recent_clients.appendleft({
+                "time": ts,
+                "ip": ip,
+                "method": method,
+                "path": path,
+                "status": str(status),
+            })
+
+    def get_recent_clients(self) -> list[dict[str, str]]:
+        with self._lock:
+            return list(self.recent_clients)
 
     def set_fault(self, enabled: bool) -> dict[str, int | bool]:
         with self._lock:
@@ -121,10 +138,17 @@ class VirtualInverterState:
     def next_params(self) -> dict[str, int]:
         """Generate realistic oscillating raw integer parameters matching hardware scaling."""
         with self._lock:
-            self.tick += 1
-            t = time.monotonic()
-            wave = math.sin(t * 0.9 + self.tick * 0.2)
-            wave_fast = math.cos(t * 1.7 + self.tick * 0.35)
+            if self.sync_clock:
+                # Lock all clients (PC browser + mobile app) to identical readings per 2-second window
+                bucket = int(time.time() // 2)
+                t = float(bucket * 2)
+                step = bucket
+            else:
+                self.tick += 1
+                t = time.monotonic()
+                step = self.tick
+            wave = math.sin(t * 0.9 + step * 0.2)
+            wave_fast = math.cos(t * 1.7 + step * 0.35)
 
             # AC Output: 230.0 V +/- 0.8 V (V_ac / 10)
             v_ac = int(round(2304 + 6 * wave_fast))
@@ -140,7 +164,7 @@ class VirtualInverterState:
             power_display = max(0, min(500, int(round((power / 500.0) * 500.0))))
 
             # Solar PV: ~415 W +/- 45 W (direct W), ~38.4 V +/- 0.5 V (Vpvi / 10)
-            ppvo = int(round(415 + 45 * math.sin(t * 0.6 + self.tick * 0.15)))
+            ppvo = int(round(415 + 45 * math.sin(t * 0.6 + step * 0.15)))
             ppvo = max(0, ppvo)
             vpvi = int(round(384 + 5 * wave)) if ppvo > 0 else 0
 
@@ -151,7 +175,7 @@ class VirtualInverterState:
             v_bat_volts = v_bat / 100.0
             i_bat = int(round((net_watts / v_bat_volts) * 100.0))
             # Battery SOC (Soc_bat / 10): ~84.0% oscillating, respecting virtual low-SOC floor
-            base_soc = int(round(840 + 12 * math.sin(t * 0.25 + self.tick * 0.05)))
+            base_soc = int(round(840 + 12 * math.sin(t * 0.25 + step * 0.05)))
             soc_bat = max(self.low_soc_percent * 10, min(1000, base_soc))
 
             # Grid AC Input: ~228.5 V +/- 1.2 V (Vac / 10)
@@ -500,7 +524,7 @@ _VIRTUAL_LCD_HTML = r"""<!doctype html>
   </div>
 
   <div class="footer-bar">
-    <span>Raw Endpoints: <a href="/get_current_params" style="color:#38bdf8;">/get_current_params</a> &middot; <a href="/read_version" style="color:#38bdf8;">/read_version</a></span>
+    <span>Raw Endpoints: <a href="/get_current_params" style="color:#38bdf8;">/get_current_params</a> &middot; <a href="/read_version" style="color:#38bdf8;">/read_version</a> &middot; <span id="client-badge" style="color:#10b981;">Checking phone polls...</span></span>
     <span id="raw-preview">Raw: waiting...</span>
   </div>
 </div>
@@ -569,6 +593,14 @@ async function pollParams() {
       const data = await r.json();
       renderParams(data);
       document.getElementById("live-text").textContent = "LIVE 1Hz";
+    }
+    const c = await fetch("/sim/clients", { cache: "no-store" });
+    if (c.ok) {
+      const clients = await c.json();
+      const mobile = clients.find(x => x.ip !== "127.0.0.1" && x.ip !== "::1");
+      document.getElementById("client-badge").textContent = mobile
+        ? ("Phone Connected: " + mobile.ip + " (" + mobile.method + " " + mobile.path + " @ " + mobile.time + ")")
+        : "Waiting for mobile app poll...";
     }
   } catch (e) {
     document.getElementById("live-text").textContent = "LINK LOST";
@@ -659,10 +691,16 @@ def _make_inverter_handler(state: VirtualInverterState) -> type[BaseHTTPRequestH
             path = parsed.path
 
             if path == "/get_current_params":
+                state.record_client(self.client_address[0], "GET", path, 200)
                 self._send_json(HTTPStatus.OK, state.next_params())
                 return
 
+            if path == "/sim/clients":
+                self._send_json(HTTPStatus.OK, state.get_recent_clients())
+                return
+
             if path == "/read_version":
+                state.record_client(self.client_address[0], "GET", path, 200)
                 self._send_bytes(HTTPStatus.OK, "text/plain; charset=ascii", VERSION_PAYLOAD)
                 return
 
@@ -743,13 +781,16 @@ def _make_inverter_handler(state: VirtualInverterState) -> type[BaseHTTPRequestH
                     soc_val = _parse_soc_body(raw_body)
                     updated = state.set_low_soc(soc_val)
                 except ValueError as exc:
+                    state.record_client(self.client_address[0], "POST", path, 400)
                     self._send_text(HTTPStatus.BAD_REQUEST, str(exc))
                     return
+                state.record_client(self.client_address[0], "POST", f"{path} ({updated}%)", 200)
                 self._send_text(HTTPStatus.OK, f"OK: Low-SOC={updated}%")
                 return
 
             if path == "/restore_defaults":
                 state.restore_defaults()
+                state.record_client(self.client_address[0], "POST", path, 200)
                 self._send_text(HTTPStatus.OK, "OK: Defaults restored (Low-SOC=20%, faults cleared)")
                 return
 
@@ -890,9 +931,10 @@ class VirtualHardwareCluster:
         host: str = "0.0.0.0",
         inverter_port: int = 8080,
         cloud_port: int = 8081,
+        sync_clock: bool = False,
     ) -> None:
         self.host = host
-        self.inverter_state = VirtualInverterState()
+        self.inverter_state = VirtualInverterState(sync_clock=sync_clock)
         self.cloud_store = CloudSyncStore(max_records=50)
 
         self.inverter_server = ThreadingHTTPServer(
@@ -959,6 +1001,7 @@ def main() -> None:
         host=args.host,
         inverter_port=args.inverter_port,
         cloud_port=args.cloud_port,
+        sync_clock=True,
     )
     cluster.start()
     print(f"[virtual-hw] Elejoy PAB500W3V2M Virtual Inverter listening on http://{args.host}:{cluster.inverter_port}")
