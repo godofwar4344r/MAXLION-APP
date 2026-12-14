@@ -17,6 +17,7 @@ import com.shreemadhav.maxxlion.core.network.InverterSimulator
 import com.shreemadhav.maxxlion.core.network.WifiRouteState
 import com.shreemadhav.maxxlion.core.sync.AppSettingsStore
 import com.shreemadhav.maxxlion.core.sync.CloudSyncWorker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,6 +30,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 data class InverterUiState(
     val gatewayUrl: String = AppSettingsStore.DEFAULT_INVERTER_URL,
@@ -106,7 +111,20 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
             while (isActive) {
                 val state = _inverterState.value
                 if (state.isPollingEnabled) {
-                    pollOnce(state)
+                    try {
+                        pollOnce(state)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (t: Throwable) {
+                        _inverterState.update {
+                            if (it.isSimulatorMode != state.isSimulatorMode) it
+                            else it.copy(
+                                isConnected = false,
+                                pollErrorCount = it.pollErrorCount + 1,
+                                lastError = friendlyConnectionMessage(t, state.gatewayUrl)
+                            )
+                        }
+                    }
                 }
                 delay(2000L)
             }
@@ -125,7 +143,8 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
             )
             val ver = state.versionInfo ?: InverterParser.parseVersion(InverterSimulator.readSimulatedVersion())
             _inverterState.update {
-                it.copy(
+                if (!it.isSimulatorMode) it
+                else it.copy(
                     isConnected = true,
                     lastHttpStatus = 200,
                     lastLatencyMs = 4L,
@@ -141,6 +160,9 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
         }
 
         val res = apiClient.getCurrentParams(state.gatewayUrl)
+        // Ignore stale live HTTP results if the user switched to Demo Mode while the request was in flight.
+        if (_inverterState.value.isSimulatorMode) return
+
         res.onSuccess { resp ->
             val parsedResult = runCatching {
                 InverterParser.parseCurrentParams(
@@ -152,7 +174,8 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
             }
             parsedResult.onSuccess { parsed ->
                 _inverterState.update {
-                    it.copy(
+                    if (it.isSimulatorMode) it
+                    else it.copy(
                         isConnected = true,
                         lastHttpStatus = resp.statusCode,
                         lastLatencyMs = resp.latencyMs,
@@ -162,30 +185,50 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
                         telemetry = parsed
                     )
                 }
-                if (_inverterState.value.versionInfo == null) {
+                if (_inverterState.value.versionInfo == null && !_inverterState.value.isSimulatorMode) {
                     fetchVersionInternal(state.gatewayUrl)
                 }
                 maybeEnqueueFaultOrSnapshot(parsed, isSimulated = false)
             }.onFailure { parseErr ->
                 _inverterState.update {
-                    it.copy(
+                    if (it.isSimulatorMode) it
+                    else it.copy(
                         isConnected = false,
                         lastHttpStatus = resp.statusCode,
                         lastLatencyMs = resp.latencyMs,
                         boundViaWifiNetwork = resp.boundViaWifiNetwork,
                         pollErrorCount = it.pollErrorCount + 1,
-                        lastError = "JSON parse error: ${parseErr.message} | Raw: ${resp.body.take(120)}"
+                        lastError = "Unexpected inverter response (${parseErr.message?.take(80) ?: "parse error"})"
                     )
                 }
             }
         }.onFailure { err ->
             _inverterState.update {
-                it.copy(
+                if (it.isSimulatorMode) it
+                else it.copy(
                     isConnected = false,
                     pollErrorCount = it.pollErrorCount + 1,
-                    lastError = err.message ?: "Unable to reach ${state.gatewayUrl}"
+                    lastError = friendlyConnectionMessage(err, state.gatewayUrl)
                 )
             }
+        }
+    }
+
+    private fun friendlyConnectionMessage(err: Throwable, gatewayUrl: String): String {
+        val msg = err.message.orEmpty().lowercase()
+        val isConnectivityMiss = err is ConnectException ||
+            err is SocketTimeoutException ||
+            err is UnknownHostException ||
+            err is NoRouteToHostException ||
+            msg.contains("connect") ||
+            msg.contains("timeout") ||
+            msg.contains("unreachable") ||
+            msg.contains("network") ||
+            msg.contains("refused")
+        return if (isConnectivityMiss) {
+            "Waiting for MAXXLION Wi-Fi ($gatewayUrl). Connect to inverter Wi-Fi or tap Try Live Demo."
+        } else {
+            err.message?.take(140) ?: "Unable to reach $gatewayUrl"
         }
     }
 
@@ -222,16 +265,49 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun toggleSimulatorMode(enabled: Boolean) {
-        _inverterState.update {
-            it.copy(
-                isSimulatorMode = enabled,
-                isConnected = false,
-                lastError = null,
-                versionInfo = if (enabled) InverterParser.parseVersion(InverterSimulator.readSimulatedVersion()) else null,
-                actionBannerMessage = if (enabled) "Simulator mode active — toggle off for live ESP32 SoftAP" else "Live Hardware mode active (${it.gatewayUrl})"
-            )
+        if (enabled) {
+            val now = System.currentTimeMillis()
+            val fault = _inverterState.value.simulatorFaultInjected
+            val initialTelemetry = runCatching {
+                InverterParser.parseCurrentParams(
+                    rawJson = InverterSimulator.nextParamsJson(fault),
+                    fetchedAtEpochMs = now,
+                    latencyMs = 4L,
+                    isSimulated = true
+                )
+            }.getOrNull()
+            val simVersion = InverterParser.parseVersion(InverterSimulator.readSimulatedVersion())
+            _inverterState.update {
+                it.copy(
+                    isSimulatorMode = true,
+                    isPollingEnabled = true,
+                    isConnected = initialTelemetry != null,
+                    lastHttpStatus = if (initialTelemetry != null) 200 else null,
+                    lastLatencyMs = if (initialTelemetry != null) 4L else null,
+                    boundViaWifiNetwork = false,
+                    pollSuccessCount = if (initialTelemetry != null) it.pollSuccessCount + 1 else it.pollSuccessCount,
+                    lastError = null,
+                    telemetry = initialTelemetry ?: it.telemetry,
+                    versionInfo = simVersion,
+                    actionBannerMessage = "Live Demo Mode active — previewing simulated MAXXLION telemetry"
+                )
+            }
+            if (initialTelemetry == null) {
+                viewModelScope.launch { pollOnce(_inverterState.value) }
+            }
+        } else {
+            _inverterState.update {
+                it.copy(
+                    isSimulatorMode = false,
+                    isConnected = false,
+                    lastError = null,
+                    telemetry = if (it.telemetry?.isSimulated == true) null else it.telemetry,
+                    versionInfo = null,
+                    actionBannerMessage = "Live Hardware mode active (${it.gatewayUrl})"
+                )
+            }
+            viewModelScope.launch { pollOnce(_inverterState.value) }
         }
-        viewModelScope.launch { pollOnce(_inverterState.value) }
     }
 
     fun toggleSimulatorFault(injectFault: Boolean) {
@@ -289,6 +365,7 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
 
     private suspend fun fetchVersionInternal(baseUrl: String) {
         apiClient.readVersion(baseUrl).onSuccess { resp ->
+            if (_inverterState.value.isSimulatorMode) return
             val parsed = InverterParser.parseVersion(resp.body)
             _inverterState.update {
                 it.copy(
@@ -297,6 +374,7 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
                 )
             }
         }.onFailure { err ->
+            if (_inverterState.value.isSimulatorMode) return
             _inverterState.update {
                 it.copy(actionBannerMessage = "Version read failed: ${err.message}")
             }

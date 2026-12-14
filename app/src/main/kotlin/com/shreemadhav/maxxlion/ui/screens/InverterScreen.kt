@@ -1,66 +1,78 @@
 package com.shreemadhav.maxxlion.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.shreemadhav.maxxlion.ui.theme.MaxxlionAmber
-import com.shreemadhav.maxxlion.ui.theme.MaxxlionCyan
-import com.shreemadhav.maxxlion.ui.theme.MaxxlionEmerald
-import com.shreemadhav.maxxlion.ui.theme.MaxxlionIcons
-import com.shreemadhav.maxxlion.ui.theme.MaxxlionRed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shreemadhav.maxxlion.core.model.DcStateFlags
 import com.shreemadhav.maxxlion.core.model.InverterFault
-import com.shreemadhav.maxxlion.core.model.InverterTelemetry
 import com.shreemadhav.maxxlion.core.network.WifiRouteState
 import com.shreemadhav.maxxlion.ui.InverterUiState
+import com.shreemadhav.maxxlion.ui.components.BatterySocRingGauge
+import com.shreemadhav.maxxlion.ui.components.BentoMetricCard
+import com.shreemadhav.maxxlion.ui.components.EnergyFlowCard
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionAmber
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionCyan
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionEmerald
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionIcons
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionRed
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionSlate950
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun InverterScreen(
     state: InverterUiState,
@@ -76,8 +88,9 @@ fun InverterScreen(
     onOpenRawInspector: () -> Unit,
     onDismissBanner: () -> Unit
 ) {
-    var showRestoreDialog by remember { mutableStateOf(false) }
-    var showGatewayDialog by remember { mutableStateOf(false) }
+    var showConnectSheet by rememberSaveable { mutableStateOf(false) }
+    var showRestoreDialog by rememberSaveable { mutableStateOf(false) }
+    var showTechTools by rememberSaveable { mutableStateOf(false) }
     var lowSocSlider by remember { mutableFloatStateOf(20f) }
 
     val telemetry = state.telemetry
@@ -86,29 +99,39 @@ fun InverterScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)
     ) {
-        item { Spacer(Modifier.height(4.dp)) }
-
-        // Action confirmation / feedback banner
+        // Action confirmation banner
         state.actionBannerMessage?.let { msg ->
             item {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer,
+                    border = BorderStroke(1.dp, MaxxlionCyan.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Icon(
+                            imageVector = MaxxlionIcons.Info,
+                            contentDescription = null,
+                            tint = MaxxlionCyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
                         Text(
                             text = msg,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = onDismissBanner) {
+                        TextButton(
+                            onClick = onDismissBanner,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("OK")
                         }
                     }
@@ -116,159 +139,891 @@ fun InverterScreen(
             }
         }
 
-        // Fault alert banner whenever Error, Err2dc, or Err3pv is non-zero
-        if (telemetry != null && telemetry.hasFault) {
-            item {
-                FaultAlertCard(faults = telemetry.faults)
-            }
-        }
-
-        // Connection & Android 10+ SoftAP Routing Card
+        // Top clean Connection Hero Pill
         item {
-            ConnectionStatusCard(
+            ConnectionHeroCard(
                 state = state,
                 wifiState = wifiState,
-                onToggleSimulator = onToggleSimulator,
-                onConnectSoftAp = onConnectSoftAp,
-                onOpenWifiSettings = onOpenWifiSettings,
-                onRefreshWifi = onRefreshWifi,
-                onEditGateway = { showGatewayDialog = true },
-                onOpenRawInspector = onOpenRawInspector
+                onOpenConnectSheet = { showConnectSheet = true },
+                onToggleDemo = { onToggleSimulator(!state.isSimulatorMode) }
             )
         }
 
+        // Friendly Onboarding Preview Card when disconnected & not in Demo Mode
+        if (telemetry == null && !state.isSimulatorMode) {
+            item {
+                OnboardingPreviewCard(
+                    onPreviewLiveDemo = { onToggleSimulator(true) },
+                    onConnectDevice = { showConnectSheet = true }
+                )
+            }
+        }
+
         if (telemetry != null) {
-            // Operating Mode (DCState Bitmap)
-            item {
-                OperatingModeCard(dcState = telemetry.dcState, isSimulated = telemetry.isSimulated)
+            // Fault alert banner whenever Error, Err2dc, or Err3pv is non-zero
+            if (telemetry.hasFault) {
+                item {
+                    FaultAlertCard(faults = telemetry.faults)
+                }
             }
 
-            // Battery Hero Card
+            // EcoFlow / Tesla style animated Energy Flow diagram
             item {
-                BatteryHeroCard(telemetry = telemetry)
+                EnergyFlowCard(
+                    telemetry = telemetry,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
-            // AC Output & Load Card
+            // 270-degree animated Battery SOC Ring Gauge
             item {
-                AcOutputCard(telemetry = telemetry)
+                BatterySocRingGauge(
+                    socPercent = telemetry.socBatPercent,
+                    voltageV = telemetry.vBatVolts,
+                    currentA = telemetry.iBatAmps,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
-            // Solar PV & Grid Input Row
+            // 2x2 BentoMetricCard grid: Solar PV, AC Load, Grid Input, Thermal Health
             item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        BentoMetricCard(
+                            title = "Solar PV",
+                            primaryValue = "%.0f W".format(telemetry.ppvWatts),
+                            subtitle = "%.1f V array".format(telemetry.vpvVolts),
+                            icon = MaxxlionIcons.Solar,
+                            accentColor = MaxxlionAmber,
+                            modifier = Modifier.weight(1f)
+                        )
+                        BentoMetricCard(
+                            title = "AC Load",
+                            primaryValue = "%.0f W".format(telemetry.powerWatts),
+                            subtitle = "%.1f V • %.0f%% cap".format(telemetry.vAcVolts, telemetry.loadPercent),
+                            icon = MaxxlionIcons.Bolt,
+                            accentColor = MaxxlionCyan,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        val gridActive = telemetry.gridVacVolts > 50.0
+                        BentoMetricCard(
+                            title = "Grid Input",
+                            primaryValue = if (gridActive) "%.0f V".format(telemetry.gridVacVolts) else "Off-Grid",
+                            subtitle = if (gridActive) "%.2f Hz AC present".format(telemetry.fOutHz) else "Solar & Battery mode",
+                            icon = MaxxlionIcons.Wifi,
+                            accentColor = if (gridActive) MaxxlionCyan else MaxxlionEmerald,
+                            modifier = Modifier.weight(1f)
+                        )
+                        val thermalHot = telemetry.tempBatteryC > 45 || telemetry.tempIgbtC > 65
+                        BentoMetricCard(
+                            title = "Thermal Health",
+                            primaryValue = "${telemetry.tempBatteryC}°C / ${telemetry.tempIgbtC}°C",
+                            subtitle = if (thermalHot) "Check ventilation" else "Battery • Inverter OK",
+                            icon = MaxxlionIcons.Thermostat,
+                            accentColor = if (thermalHot) MaxxlionRed else MaxxlionEmerald,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Operating Mode chips
+            item {
+                OperatingModeCard(
+                    dcState = telemetry.dcState,
+                    isSimulated = telemetry.isSimulated
+                )
+            }
+
+            // Battery Reserve & Settings + Expandable Technician / Firmware Tools
+            item {
+                BatteryReserveSettingsCard(
+                    state = state,
+                    lowSocSlider = lowSocSlider,
+                    onSliderChange = { lowSocSlider = it },
+                    onSetLowSoc = onSetLowSoc,
+                    showTechTools = showTechTools,
+                    onToggleTechTools = { showTechTools = !showTechTools },
+                    onReadVersion = onReadVersion,
+                    onOpenRawInspector = onOpenRawInspector,
+                    onRequestRestoreDefaults = { showRestoreDialog = true }
+                )
+            }
+        }
+    }
+
+    if (showConnectSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        var draftUrl by remember(state.gatewayUrl) { mutableStateOf(state.gatewayUrl) }
+
+        ModalBottomSheet(
+            onDismissRequest = { showConnectSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    MetricTileCard(
-                        title = "Solar PV",
-                        primaryValue = "%.0f W".format(telemetry.ppvWatts),
-                        secondaryValue = "%.1f Vdc".format(telemetry.vpvVolts),
-                        icon = MaxxlionIcons.Solar,
-                        accentColor = MaxxlionAmber,
+                    Column {
+                        Text(
+                            text = "Connect Inverter",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = wifiState.ssid?.let { "Current Wi-Fi: $it" }
+                                ?: "Join the inverter's local SoftAP hotspot",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = (if (state.isConnected) MaxxlionEmerald else MaxxlionAmber).copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = if (state.isConnected) "ONLINE" else "OFFLINE",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (state.isConnected) MaxxlionEmerald else MaxxlionAmber,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
+                wifiState.specifierStatus?.let { spec ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = spec,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaxxlionCyan,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
+                if (!state.isSimulatorMode && state.lastError != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = state.lastError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = { onConnectSoftAp("PAB500W3V2M_") },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                ) {
+                    Icon(MaxxlionIcons.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Join PAB500W3V2M_*", fontWeight = FontWeight.SemiBold)
+                }
+
+                OutlinedButton(
+                    onClick = { onConnectSoftAp("MAXXLION_") },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                ) {
+                    Icon(MaxxlionIcons.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Join MAXXLION_*")
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onOpenWifiSettings,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Icon(MaxxlionIcons.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Wi-Fi Settings")
+                    }
+                    OutlinedButton(
+                        onClick = onRefreshWifi,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Icon(MaxxlionIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Rebind")
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                Text(
+                    text = "Gateway IP / Base URL",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = draftUrl,
+                        onValueChange = { draftUrl = it },
+                        singleLine = true,
+                        label = { Text("http://192.168.4.1:8080") },
                         modifier = Modifier.weight(1f)
                     )
-                    MetricTileCard(
-                        title = "Grid Input",
-                        primaryValue = "%.1f V".format(telemetry.gridVacVolts),
-                        secondaryValue = if (telemetry.gridVacVolts > 50) "AC Present" else "Off-Grid",
-                        icon = MaxxlionIcons.Bolt,
-                        accentColor = MaxxlionCyan,
-                        modifier = Modifier.weight(1f)
+                    Button(
+                        onClick = {
+                            if (draftUrl.isNotBlank()) {
+                                onUpdateGatewayUrl(draftUrl)
+                                onRefreshWifi()
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.heightIn(min = 52.dp)
+                    ) {
+                        Text("Save")
+                    }
+                }
+
+                TextButton(
+                    onClick = {
+                        showConnectSheet = false
+                        onOpenRawInspector()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .heightIn(min = 48.dp)
+                ) {
+                    Text("Open Raw JSON Inspector →")
+                }
+            }
+        }
+    }
+
+    if (showRestoreDialog) {
+        AlertDialog(
+            onDismissRequest = { showRestoreDialog = false },
+            icon = { Icon(MaxxlionIcons.Warning, contentDescription = null, tint = MaxxlionRed) },
+            title = { Text("Restore Factory Defaults?") },
+            text = {
+                Text("This resets rear-stage inverter settings on ${state.gatewayUrl} back to factory defaults.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRestoreDialog = false
+                        onRestoreDefaults()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaxxlionRed),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Restore Defaults")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showRestoreDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ConnectionHeroCard(
+    state: InverterUiState,
+    wifiState: WifiRouteState,
+    onOpenConnectSheet: () -> Unit,
+    onToggleDemo: () -> Unit
+) {
+    val accent = when {
+        state.isSimulatorMode -> MaxxlionAmber
+        state.isConnected -> MaxxlionEmerald
+        else -> MaxxlionCyan
+    }
+    val statusTitle = when {
+        state.isSimulatorMode -> "Demo Mode Active"
+        state.isConnected -> "Connected to MAXXLION"
+        else -> "Ready to Connect"
+    }
+    val statusSubtitle = when {
+        state.isSimulatorMode -> "Live simulated solar, battery & AC telemetry"
+        state.isConnected -> "${wifiState.ssid ?: "MAXXLION Inverter"} • Live telemetry"
+        else -> "Connect to inverter Wi-Fi or tap Try Live Demo to preview"
+    }
+
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = accent.copy(alpha = 0.16f),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = when {
+                                state.isSimulatorMode -> MaxxlionIcons.PlayArrow
+                                state.isConnected -> MaxxlionIcons.Wifi
+                                else -> MaxxlionIcons.WifiOff
+                            },
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(accent)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = statusTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = statusSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            // Thermal Monitoring Row
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onOpenConnectSheet,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
                 ) {
-                    MetricTileCard(
-                        title = "Battery Temp",
-                        primaryValue = "${telemetry.tempBatteryC} °C",
-                        secondaryValue = "Signed NTC",
-                        icon = MaxxlionIcons.Thermostat,
-                        accentColor = if (telemetry.tempBatteryC > 45) MaxxlionRed else MaxxlionEmerald,
-                        modifier = Modifier.weight(1f)
+                    Icon(MaxxlionIcons.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Connect Device", fontWeight = FontWeight.SemiBold)
+                }
+
+                Button(
+                    onClick = onToggleDemo,
+                    shape = CircleShape,
+                    colors = if (state.isSimulatorMode) {
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaxxlionAmber.copy(alpha = 0.18f),
+                            contentColor = MaxxlionAmber
+                        )
+                    } else {
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaxxlionAmber,
+                            contentColor = MaxxlionSlate950
+                        )
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = if (state.isSimulatorMode) MaxxlionIcons.Pause else MaxxlionIcons.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
                     )
-                    MetricTileCard(
-                        title = "IGBT Temp",
-                        primaryValue = "${telemetry.tempIgbtC} °C",
-                        secondaryValue = "Inverter Stage",
-                        icon = MaxxlionIcons.Info,
-                        accentColor = if (telemetry.tempIgbtC > 65) MaxxlionRed else MaxxlionEmerald,
-                        modifier = Modifier.weight(1f)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (state.isSimulatorMode) "Exit Demo" else "Try Live Demo",
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
         }
+    }
+}
 
-        // Controls Card: Low-SOC threshold, Firmware Version, Restore Defaults
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+@Composable
+private fun OnboardingPreviewCard(
+    onPreviewLiveDemo: () -> Unit,
+    onConnectDevice: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Welcome to MAXXLION Energy",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    text = "Monitor real-time solar harvest, battery reserve, and home backup power in two quick steps.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            OnboardingStepRow(
+                stepNumber = "1",
+                title = "Join Inverter Wi-Fi Hotspot",
+                detail = "Tap Connect Device and select PAB500W3V2M_* or MAXXLION_* near your inverter."
+            )
+            OnboardingStepRow(
+                stepNumber = "2",
+                title = "Track Live Power Flow",
+                detail = "Solar PV, battery state-of-charge, and AC load appear automatically in real time."
+            )
+
+            Button(
+                onClick = onPreviewLiveDemo,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaxxlionAmber,
+                    contentColor = MaxxlionSlate950
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Icon(MaxxlionIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Preview Live Demo",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+
+            OutlinedButton(
+                onClick = onConnectDevice,
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+            ) {
+                Icon(MaxxlionIcons.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Connect to Hardware Wi-Fi")
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingStepRow(
+    stepNumber: String,
+    title: String,
+    detail: String
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaxxlionAmber.copy(alpha = 0.2f),
+                modifier = Modifier.size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stepNumber,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaxxlionAmber
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FaultAlertCard(faults: List<InverterFault>) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        border = BorderStroke(1.dp, MaxxlionRed),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(MaxxlionIcons.Warning, contentDescription = null, tint = MaxxlionRed)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "System Attention Needed (${faults.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+            faults.forEach { fault ->
+                Text(
+                    text = "${fault.title} — ${fault.detail}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OperatingModeCard(
+    dcState: DcStateFlags,
+    isSimulated: Boolean
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Operating Mode",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Text(
-                        text = "Inverter Configuration & Commands",
+                        text = if (isSimulated) "SIM • ${dcState.hexString}" else dcState.hexString,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            val modes = listOf(
+                "Inverter" to dcState.isInverter,
+                "Bypass" to dcState.isBypass,
+                "Grid Chg" to dcState.isGridCharging,
+                "PV Chg" to dcState.isPvCharging,
+                "AUTO" to dcState.isAutoMode,
+                "UPS" to dcState.isUpsMode
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                modes.forEach { (label, active) ->
+                    FilterChip(
+                        selected = active,
+                        onClick = {},
+                        label = { Text(label, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal) },
+                        leadingIcon = if (active) {
+                            {
+                                Icon(
+                                    imageVector = MaxxlionIcons.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        } else null,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaxxlionEmerald.copy(alpha = 0.16f),
+                            selectedLabelColor = MaxxlionEmerald,
+                            selectedLeadingIconColor = MaxxlionEmerald
+                        ),
+                        shape = CircleShape
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BatteryReserveSettingsCard(
+    state: InverterUiState,
+    lowSocSlider: Float,
+    onSliderChange: (Float) -> Unit,
+    onSetLowSoc: (Int) -> Unit,
+    showTechTools: Boolean,
+    onToggleTechTools: () -> Unit,
+    onReadVersion: () -> Unit,
+    onOpenRawInspector: () -> Unit,
+    onRequestRestoreDefaults: () -> Unit
+) {
+    val targetSoc = lowSocSlider.roundToInt()
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Battery Reserve & Settings",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-
-                    // Low-SOC threshold setter (POST /soc_set)
-                    val targetSoc = lowSocSlider.roundToInt()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Low-SOC Shutdown Threshold", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            text = "$targetSoc%",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Slider(
-                        value = lowSocSlider,
-                        onValueChange = { lowSocSlider = it },
-                        valueRange = 5f..50f,
-                        steps = 8
+                    Text(
+                        text = "Shutdown protection reserve threshold",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = MaxxlionAmber.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = "$targetSoc%",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaxxlionAmber,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            // Quick 15% / 20% / 30% Low-SOC chips
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(15, 20, 30).forEach { preset ->
+                    val selected = targetSoc == preset
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSliderChange(preset.toFloat()) },
+                        label = {
+                            Text(
+                                text = "$preset% Reserve",
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaxxlionAmber.copy(alpha = 0.18f),
+                            selectedLabelColor = MaxxlionAmber
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    )
+                }
+            }
+
+            Slider(
+                value = lowSocSlider,
+                onValueChange = onSliderChange,
+                valueRange = 5f..50f,
+                steps = 8,
+                colors = SliderDefaults.colors(
+                    thumbColor = MaxxlionAmber,
+                    activeTrackColor = MaxxlionAmber
+                )
+            )
+
+            Button(
+                onClick = { onSetLowSoc(targetSoc) },
+                enabled = !state.isActionBusy,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaxxlionAmber,
+                    contentColor = MaxxlionSlate950
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+            ) {
+                Text("Save Battery Reserve ($targetSoc%)", fontWeight = FontWeight.Bold)
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+            // Expandable Technician / Firmware Tools row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onToggleTechTools)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = MaxxlionIcons.Settings,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = "Technician / Firmware Tools",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Text(
+                    text = if (showTechTools) "Hide ▲" else "Expand ▼",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaxxlionCyan,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showTechTools,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(top = 4.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Button(
-                            onClick = { onSetLowSoc(targetSoc) },
-                            enabled = !state.isActionBusy,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Apply SOC ($targetSoc%)")
-                        }
                         OutlinedButton(
                             onClick = onReadVersion,
                             enabled = !state.isActionBusy,
-                            modifier = Modifier.weight(1f)
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
                         ) {
                             Text("Read Firmware")
+                        }
+                        OutlinedButton(
+                            onClick = onOpenRawInspector,
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text("Raw Inspector")
                         }
                     }
 
                     state.versionInfo?.let { ver ->
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Text(
                                     text = "Firmware Version (${ver.byteLength} bytes)",
                                     style = MaterialTheme.typography.labelMedium,
@@ -289,439 +1044,21 @@ fun InverterScreen(
                     }
 
                     OutlinedButton(
-                        onClick = { showRestoreDialog = true },
+                        onClick = onRequestRestoreDefaults,
                         enabled = !state.isActionBusy,
+                        shape = CircleShape,
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaxxlionRed),
                         border = BorderStroke(1.dp, MaxxlionRed.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(MaxxlionIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Restore Rear-Stage Factory Defaults")
+                        Text("Restore Factory Defaults")
                     }
                 }
             }
-        }
-
-        item { Spacer(Modifier.height(16.dp)) }
-    }
-
-    if (showRestoreDialog) {
-        AlertDialog(
-            onDismissRequest = { showRestoreDialog = false },
-            icon = { Icon(MaxxlionIcons.Warning, contentDescription = null, tint = MaxxlionRed) },
-            title = { Text("Restore Factory Defaults?") },
-            text = {
-                Text("This sends POST /restore_defaults to ${state.gatewayUrl} and resets rear-stage inverter settings to factory defaults.")
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showRestoreDialog = false
-                        onRestoreDefaults()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaxxlionRed)
-                ) {
-                    Text("Restore Defaults")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRestoreDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    if (showGatewayDialog) {
-        var draftUrl by remember(state.gatewayUrl) { mutableStateOf(state.gatewayUrl) }
-        AlertDialog(
-            onDismissRequest = { showGatewayDialog = false },
-            title = { Text("Inverter Gateway URL") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Default ESP32 SoftAP gateway is http://192.168.4.1:8080")
-                    OutlinedTextField(
-                        value = draftUrl,
-                        onValueChange = { draftUrl = it },
-                        singleLine = true,
-                        label = { Text("Gateway Base URL") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    if (draftUrl.isNotBlank()) onUpdateGatewayUrl(draftUrl)
-                    showGatewayDialog = false
-                }) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showGatewayDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-}
-
-@Composable
-private fun FaultAlertCard(faults: List<InverterFault>) {
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-        border = BorderStroke(1.5.dp, MaxxlionRed)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(MaxxlionIcons.Warning, contentDescription = null, tint = MaxxlionRed)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "INVERTER FAULT DETECTED (${faults.size})",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onErrorContainer
-                )
-            }
-            faults.forEach { fault ->
-                Text(
-                    text = "${fault.registerName}: ${fault.title} — ${fault.detail}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ConnectionStatusCard(
-    state: InverterUiState,
-    wifiState: WifiRouteState,
-    onToggleSimulator: (Boolean) -> Unit,
-    onConnectSoftAp: (String) -> Unit,
-    onOpenWifiSettings: () -> Unit,
-    onRefreshWifi: () -> Unit,
-    onEditGateway: () -> Unit,
-    onOpenRawInspector: () -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(
-            1.dp,
-            if (state.isConnected) MaxxlionEmerald.copy(alpha = 0.6f)
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (state.isConnected) MaxxlionIcons.Wifi else MaxxlionIcons.WifiOff,
-                        contentDescription = null,
-                        tint = if (state.isConnected) MaxxlionEmerald else MaxxlionAmber
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = when {
-                                state.isSimulatorMode -> "Simulator Active (PAB500W3V2M)"
-                                state.isConnected -> "Connected: ${wifiState.ssid ?: "ESP32 SoftAP"}"
-                                else -> "Waiting for Inverter SoftAP"
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${state.gatewayUrl} • ${
-                                if (state.boundViaWifiNetwork) "Wi-Fi Socket Bound"
-                                else if (wifiState.isWifiConnected) "Wi-Fi Detected"
-                                else "No Wi-Fi Bound"
-                            }" + (state.lastLatencyMs?.let { " • ${it}ms" } ?: ""),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = MaxxlionIcons.Settings,
-                    contentDescription = "Edit Gateway",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .padding(1.dp)
-                )
-            }
-
-            if (!state.isSimulatorMode && state.lastError != null) {
-                Text(
-                    text = state.lastError,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-
-            wifiState.specifierStatus?.let { spec ->
-                Text(
-                    text = spec,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Button(
-                    onClick = { onConnectSoftAp("PAB500W3V2M_") },
-                    contentPadding = ButtonDefaults.ContentPadding
-                ) {
-                    Text("Join PAB500W3V2M_*")
-                }
-                OutlinedButton(onClick = { onConnectSoftAp("MAXXLION_") }) {
-                    Text("Join MAXXLION_*")
-                }
-                OutlinedButton(onClick = onOpenWifiSettings) {
-                    Text("Wi-Fi Settings")
-                }
-                OutlinedButton(onClick = onEditGateway) {
-                    Text("Gateway IP")
-                }
-                OutlinedButton(onClick = onRefreshWifi) {
-                    Icon(MaxxlionIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Rebind")
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Demo Simulator", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.width(8.dp))
-                    Switch(
-                        checked = state.isSimulatorMode,
-                        onCheckedChange = onToggleSimulator
-                    )
-                }
-                TextButton(onClick = onOpenRawInspector) {
-                    Text("Verify Raw JSON →")
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun OperatingModeCard(dcState: DcStateFlags, isSimulated: Boolean) {
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Operating Mode (DCState ${dcState.hexString})",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                if (isSimulated) {
-                    AssistChip(
-                        onClick = {},
-                        label = { Text("SIMULATED") },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = MaxxlionAmber.copy(alpha = 0.2f)
-                        )
-                    )
-                }
-            }
-            val modes = listOf(
-                "Inverter" to dcState.isInverter,
-                "Bypass" to dcState.isBypass,
-                "Grid Chg" to dcState.isGridCharging,
-                "PV Chg" to dcState.isPvCharging,
-                "AUTO" to dcState.isAutoMode,
-                "UPS" to dcState.isUpsMode
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                modes.forEach { (label, active) ->
-                    FilterChip(
-                        selected = active,
-                        onClick = {},
-                        label = { Text(label) },
-                        leadingIcon = if (active) {
-                            { Icon(MaxxlionIcons.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BatteryHeroCard(telemetry: InverterTelemetry) {
-    val socFraction = (telemetry.socBatPercent / 100.0).toFloat().coerceIn(0f, 1f)
-    val flowLabel = when {
-        telemetry.iBatAmps > 0.2 -> "Charging (+%.2f A)".format(telemetry.iBatAmps)
-        telemetry.iBatAmps < -0.2 -> "Discharging (%.2f A)".format(telemetry.iBatAmps)
-        else -> "Idle (%.2f A)".format(telemetry.iBatAmps)
-    }
-
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        MaxxlionIcons.Battery,
-                        contentDescription = null,
-                        tint = MaxxlionEmerald,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text("Battery Bank", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(flowLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Text(
-                    text = "%.1f%%".format(telemetry.socBatPercent),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (telemetry.socBatPercent < 20) MaxxlionRed else MaxxlionEmerald
-                )
-            }
-            LinearProgressIndicator(
-                progress = { socFraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp),
-                color = if (telemetry.socBatPercent < 20) MaxxlionRed else MaxxlionEmerald,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Voltage: %.2f V".format(telemetry.vBatVolts), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text("Current: %.2f A".format(telemetry.iBatAmps), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun AcOutputCard(telemetry: InverterTelemetry) {
-    val loadFraction = (telemetry.loadPercent / 100.0).toFloat().coerceIn(0f, 1f)
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("AC Load Output", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    text = "%.0f W (%.1f%%)".format(telemetry.powerWatts, telemetry.loadPercent),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            LinearProgressIndicator(
-                progress = { loadFraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp),
-                color = if (telemetry.loadPercent > 85) MaxxlionRed else MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("V_ac: %.1f V".format(telemetry.vAcVolts), style = MaterialTheme.typography.bodyMedium)
-                Text("I_ac: %.2f A".format(telemetry.iAcAmps), style = MaterialTheme.typography.bodyMedium)
-                Text("Freq: %.2f Hz".format(telemetry.fOutHz), style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MetricTileCard(
-    title: String,
-    primaryValue: String,
-    secondaryValue: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    accentColor: androidx.compose.ui.graphics.Color,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(primaryValue, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(secondaryValue, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

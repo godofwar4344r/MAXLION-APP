@@ -16,3 +16,5 @@ build/
 local.properties
 *.apk
 *.aab
+__pycache__/
+*.pyc
