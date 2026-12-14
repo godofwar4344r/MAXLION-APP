@@ -16,10 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryStd
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.BluetoothSearching
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionAmber
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionCyan
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionEmerald
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionIcons
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionRed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -78,11 +79,7 @@ fun BatteryScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = if (connectionState == BleConnectionState.SCANNING) {
-                                Icons.Default.BluetoothSearching
-                            } else {
-                                Icons.Default.Bluetooth
-                            },
+                            imageVector = MaxxlionIcons.Bluetooth,
                             contentDescription = null,
                             tint = MaxxlionCyan
                         )
@@ -198,7 +195,7 @@ private fun BatteryTelemetryCard(telemetry: BatteryTelemetry) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.BatteryStd, contentDescription = null, tint = MaxxlionEmerald)
+                    Icon(MaxxlionIcons.Battery, contentDescription = null, tint = MaxxlionEmerald)
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(telemetry.deviceName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

@@ -12,11 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.ElectricBolt
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,12 +41,13 @@ import com.shreemadhav.maxxlion.ui.screens.CloudSyncScreen
 import com.shreemadhav.maxxlion.ui.screens.InverterScreen
 import com.shreemadhav.maxxlion.ui.screens.RawInspectorScreen
 import com.shreemadhav.maxxlion.ui.theme.MAXXLIONSmartPowerTheme
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionIcons
 
 enum class MaxxlionTab(val label: String, val icon: ImageVector) {
-    INVERTER("Inverter", Icons.Default.ElectricBolt),
-    INSPECTOR("Raw JSON", Icons.Default.Code),
-    BATTERY("Batteries", Icons.Default.BatteryChargingFull),
-    CLOUD("Cloud Sync", Icons.Default.CloudSync)
+    INVERTER("Inverter", MaxxlionIcons.Bolt),
+    INSPECTOR("Raw JSON", MaxxlionIcons.Code),
+    BATTERY("Batteries", MaxxlionIcons.Battery),
+    CLOUD("Cloud Sync", MaxxlionIcons.Cloud)
 }
 
 class MainActivity : ComponentActivity() {

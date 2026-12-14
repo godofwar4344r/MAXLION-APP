@@ -16,11 +16,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionAmber
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionEmerald
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionIcons
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionRed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -132,7 +131,7 @@ fun RawInspectorScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
-                                if (state.isPollingEnabled) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                if (state.isPollingEnabled) MaxxlionIcons.Pause else MaxxlionIcons.PlayArrow,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -143,7 +142,7 @@ fun RawInspectorScreen(
                             onClick = onPollNow,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(MaxxlionIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Poll Now")
                         }
@@ -289,7 +288,7 @@ fun RawInspectorScreen(
                                 clipboard.setText(AnnotatedString(telemetry.prettyJson))
                                 copiedBanner = true
                             }) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(MaxxlionIcons.Copy, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(if (copiedBanner) "Copied" else "Copy")
                             }

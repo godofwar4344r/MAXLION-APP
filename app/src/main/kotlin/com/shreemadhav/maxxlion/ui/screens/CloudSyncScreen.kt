@@ -14,11 +14,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.DeleteSweep
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionAmber
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionEmerald
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionIcons
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionRed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -76,7 +75,7 @@ fun CloudSyncScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = if (state.hasValidatedInternet) Icons.Default.CloudDone else Icons.Default.CloudOff,
+                            imageVector = MaxxlionIcons.Cloud,
                             contentDescription = null,
                             tint = if (state.hasValidatedInternet) MaxxlionEmerald else MaxxlionAmber
                         )
@@ -129,7 +128,7 @@ fun CloudSyncScreen(
                             enabled = !state.isSyncingNow,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(MaxxlionIcons.Cloud, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(if (state.isSyncingNow) "Syncing..." else "Sync Now")
                         }
@@ -182,7 +181,7 @@ fun CloudSyncScreen(
                             onClick = onClearSynced,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(MaxxlionIcons.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Clear Synced")
                         }

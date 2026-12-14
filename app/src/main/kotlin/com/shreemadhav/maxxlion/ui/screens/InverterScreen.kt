@@ -15,20 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DeveloperBoard
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Thermostat
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.WifiOff
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionAmber
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionCyan
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionEmerald
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionIcons
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionRed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -172,7 +163,7 @@ fun InverterScreen(
                         title = "Solar PV",
                         primaryValue = "%.0f W".format(telemetry.ppvWatts),
                         secondaryValue = "%.1f Vdc".format(telemetry.vpvVolts),
-                        icon = Icons.Default.WbSunny,
+                        icon = MaxxlionIcons.Solar,
                         accentColor = MaxxlionAmber,
                         modifier = Modifier.weight(1f)
                     )
@@ -180,7 +171,7 @@ fun InverterScreen(
                         title = "Grid Input",
                         primaryValue = "%.1f V".format(telemetry.gridVacVolts),
                         secondaryValue = if (telemetry.gridVacVolts > 50) "AC Present" else "Off-Grid",
-                        icon = Icons.Default.Bolt,
+                        icon = MaxxlionIcons.Bolt,
                         accentColor = MaxxlionCyan,
                         modifier = Modifier.weight(1f)
                     )
@@ -197,7 +188,7 @@ fun InverterScreen(
                         title = "Battery Temp",
                         primaryValue = "${telemetry.tempBatteryC} °C",
                         secondaryValue = "Signed NTC",
-                        icon = Icons.Default.Thermostat,
+                        icon = MaxxlionIcons.Thermostat,
                         accentColor = if (telemetry.tempBatteryC > 45) MaxxlionRed else MaxxlionEmerald,
                         modifier = Modifier.weight(1f)
                     )
@@ -205,7 +196,7 @@ fun InverterScreen(
                         title = "IGBT Temp",
                         primaryValue = "${telemetry.tempIgbtC} °C",
                         secondaryValue = "Inverter Stage",
-                        icon = Icons.Default.DeveloperBoard,
+                        icon = MaxxlionIcons.Info,
                         accentColor = if (telemetry.tempIgbtC > 65) MaxxlionRed else MaxxlionEmerald,
                         modifier = Modifier.weight(1f)
                     )
@@ -304,7 +295,7 @@ fun InverterScreen(
                         border = BorderStroke(1.dp, MaxxlionRed.copy(alpha = 0.6f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(MaxxlionIcons.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Restore Rear-Stage Factory Defaults")
                     }
@@ -318,7 +309,7 @@ fun InverterScreen(
     if (showRestoreDialog) {
         AlertDialog(
             onDismissRequest = { showRestoreDialog = false },
-            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaxxlionRed) },
+            icon = { Icon(MaxxlionIcons.Warning, contentDescription = null, tint = MaxxlionRed) },
             title = { Text("Restore Factory Defaults?") },
             text = {
                 Text("This sends POST /restore_defaults to ${state.gatewayUrl} and resets rear-stage inverter settings to factory defaults.")
@@ -388,7 +379,7 @@ private fun FaultAlertCard(faults: List<InverterFault>) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaxxlionRed)
+                Icon(MaxxlionIcons.Warning, contentDescription = null, tint = MaxxlionRed)
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "INVERTER FAULT DETECTED (${faults.size})",
@@ -440,7 +431,7 @@ private fun ConnectionStatusCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = if (state.isConnected) Icons.Default.Wifi else Icons.Default.WifiOff,
+                        imageVector = if (state.isConnected) MaxxlionIcons.Wifi else MaxxlionIcons.WifiOff,
                         contentDescription = null,
                         tint = if (state.isConnected) MaxxlionEmerald else MaxxlionAmber
                     )
@@ -467,7 +458,7 @@ private fun ConnectionStatusCard(
                     }
                 }
                 Icon(
-                    imageVector = Icons.Default.Settings,
+                    imageVector = MaxxlionIcons.Settings,
                     contentDescription = "Edit Gateway",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
@@ -512,7 +503,7 @@ private fun ConnectionStatusCard(
                     Text("Gateway IP")
                 }
                 OutlinedButton(onClick = onRefreshWifi) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(MaxxlionIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Rebind")
                 }
@@ -589,7 +580,7 @@ private fun OperatingModeCard(dcState: DcStateFlags, isSimulated: Boolean) {
                         onClick = {},
                         label = { Text(label) },
                         leadingIcon = if (active) {
-                            { Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            { Icon(MaxxlionIcons.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp)) }
                         } else null
                     )
                 }
@@ -623,7 +614,7 @@ private fun BatteryHeroCard(telemetry: InverterTelemetry) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        Icons.Default.BatteryChargingFull,
+                        MaxxlionIcons.Battery,
                         contentDescription = null,
                         tint = MaxxlionEmerald,
                         modifier = Modifier.size(28.dp)
