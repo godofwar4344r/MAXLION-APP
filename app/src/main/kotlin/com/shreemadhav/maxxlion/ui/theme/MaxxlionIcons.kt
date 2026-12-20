@@ -281,6 +281,187 @@ object MaxxlionIcons {
         }
     }
 
+    val Home: ImageVector by lazy {
+        icon("Home") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(12f, 3f); lineTo(21f, 10.8f); lineTo(21f, 20f)
+                curveTo(21f, 20.55f, 20.55f, 21f, 20f, 21f)
+                lineTo(14.5f, 21f); lineTo(14.5f, 14.5f); lineTo(9.5f, 14.5f)
+                lineTo(9.5f, 21f); lineTo(4f, 21f)
+                curveTo(3.45f, 21f, 3f, 20.55f, 3f, 20f)
+                lineTo(3f, 10.8f); close()
+            }
+        }
+    }
+
+    val ArrowBack: ImageVector by lazy {
+        icon("ArrowBack") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(20f, 11f); lineTo(7.83f, 11f); lineTo(13.42f, 5.41f)
+                lineTo(12f, 4f); lineTo(4f, 12f); lineTo(12f, 20f)
+                lineTo(13.41f, 18.59f); lineTo(7.83f, 13f); lineTo(20f, 13f); close()
+            }
+        }
+    }
+
+    val ArrowRight: ImageVector by lazy {
+        icon("ArrowRight") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(4f, 11f); lineTo(16.17f, 11f); lineTo(10.58f, 5.41f)
+                lineTo(12f, 4f); lineTo(20f, 12f); lineTo(12f, 20f)
+                lineTo(10.59f, 18.59f); lineTo(16.17f, 13f); lineTo(4f, 13f); close()
+            }
+        }
+    }
+
+    val Lock: ImageVector by lazy {
+        icon("Lock") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(18f, 9f); lineTo(17f, 9f); lineTo(17f, 7f)
+                curveTo(17f, 4.24f, 14.76f, 2f, 12f, 2f)
+                reflectiveCurveTo(7f, 4.24f, 7f, 7f); lineTo(7f, 9f); lineTo(6f, 9f)
+                curveTo(4.9f, 9f, 4f, 9.9f, 4f, 11f); lineTo(4f, 20f)
+                curveTo(4f, 21.1f, 4.9f, 22f, 6f, 22f); lineTo(18f, 22f)
+                curveTo(19.1f, 22f, 20f, 21.1f, 20f, 20f); lineTo(20f, 11f)
+                curveTo(20f, 9.9f, 19.1f, 9f, 18f, 9f); close()
+                moveTo(9f, 7f); curveTo(9f, 5.34f, 10.34f, 4f, 12f, 4f)
+                reflectiveCurveTo(15f, 5.34f, 15f, 7f); lineTo(15f, 9f); lineTo(9f, 9f); close()
+                moveTo(12f, 17f); curveTo(10.9f, 17f, 10f, 16.1f, 10f, 15f)
+                reflectiveCurveTo(10.9f, 13f, 12f, 13f)
+                reflectiveCurveTo(14f, 13.9f, 14f, 15f)
+                reflectiveCurveTo(13.1f, 17f, 12f, 17f); close()
+            }
+        }
+    }
+
+    val Eye: ImageVector by lazy {
+        icon("Eye") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(12f, 4.5f); curveTo(7f, 4.5f, 2.73f, 7.61f, 1f, 12f)
+                curveTo(2.73f, 16.39f, 7f, 19.5f, 12f, 19.5f)
+                reflectiveCurveTo(21.27f, 16.39f, 23f, 12f)
+                curveTo(21.27f, 7.61f, 17f, 4.5f, 12f, 4.5f); close()
+                moveTo(12f, 17f); curveTo(9.24f, 17f, 7f, 14.76f, 7f, 12f)
+                reflectiveCurveTo(9.24f, 7f, 12f, 7f)
+                reflectiveCurveTo(17f, 9.24f, 17f, 12f)
+                reflectiveCurveTo(14.76f, 17f, 12f, 17f); close()
+                moveTo(12f, 9f); curveTo(10.34f, 9f, 9f, 10.34f, 9f, 12f)
+                reflectiveCurveTo(10.34f, 15f, 12f, 15f)
+                reflectiveCurveTo(15f, 13.66f, 15f, 12f)
+                reflectiveCurveTo(13.66f, 9f, 12f, 9f); close()
+            }
+        }
+    }
+
+    val Mail: ImageVector by lazy {
+        icon("Mail") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(20f, 4f); lineTo(4f, 4f); curveTo(2.9f, 4f, 2.01f, 4.9f, 2.01f, 6f)
+                lineTo(2f, 18f); curveTo(2f, 19.1f, 2.9f, 20f, 4f, 20f)
+                lineTo(20f, 20f); curveTo(21.1f, 20f, 22f, 19.1f, 22f, 18f)
+                lineTo(22f, 6f); curveTo(22f, 4.9f, 21.1f, 4f, 20f, 4f); close()
+                moveTo(20f, 8f); lineTo(12f, 13f); lineTo(4f, 8f); lineTo(4f, 6f)
+                lineTo(12f, 11f); lineTo(20f, 6f); close()
+            }
+        }
+    }
+
+    val Phone: ImageVector by lazy {
+        icon("Phone") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(6.62f, 10.79f); curveTo(8.06f, 13.62f, 10.38f, 15.94f, 13.21f, 17.38f)
+                lineTo(15.41f, 15.18f); curveTo(15.69f, 14.9f, 16.08f, 14.82f, 16.43f, 14.93f)
+                curveTo(17.55f, 15.3f, 18.75f, 15.5f, 20f, 15.5f)
+                curveTo(20.55f, 15.5f, 21f, 15.95f, 21f, 16.5f)
+                lineTo(21f, 20f); curveTo(21f, 20.55f, 20.55f, 21f, 20f, 21f)
+                curveTo(10.61f, 21f, 3f, 13.39f, 3f, 4f)
+                curveTo(3f, 3.45f, 3.45f, 3f, 4f, 3f)
+                lineTo(7.5f, 3f); curveTo(8.05f, 3f, 8.5f, 3.45f, 8.5f, 4f)
+                curveTo(8.5f, 5.25f, 8.7f, 6.45f, 9.07f, 7.57f)
+                curveTo(9.18f, 7.92f, 9.1f, 8.31f, 8.82f, 8.59f); close()
+            }
+        }
+    }
+
+    val QrCode: ImageVector by lazy {
+        icon("QrCode") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(3f, 3f); lineTo(9f, 3f); lineTo(9f, 5f); lineTo(5f, 5f); lineTo(5f, 9f); lineTo(3f, 9f); close()
+                moveTo(15f, 3f); lineTo(21f, 3f); lineTo(21f, 9f); lineTo(19f, 9f); lineTo(19f, 5f); lineTo(15f, 5f); close()
+                moveTo(3f, 15f); lineTo(5f, 15f); lineTo(5f, 19f); lineTo(9f, 19f); lineTo(9f, 21f); lineTo(3f, 21f); close()
+                moveTo(19f, 15f); lineTo(21f, 15f); lineTo(21f, 21f); lineTo(15f, 21f); lineTo(15f, 19f); lineTo(19f, 19f); close()
+                moveTo(7f, 7f); lineTo(11f, 7f); lineTo(11f, 11f); lineTo(7f, 11f); close()
+                moveTo(13f, 7f); lineTo(17f, 7f); lineTo(17f, 11f); lineTo(13f, 11f); close()
+                moveTo(7f, 13f); lineTo(11f, 13f); lineTo(11f, 17f); lineTo(7f, 17f); close()
+                moveTo(13f, 13f); lineTo(17f, 13f); lineTo(17f, 17f); lineTo(13f, 17f); close()
+            }
+        }
+    }
+
+    val Plug: ImageVector by lazy {
+        icon("Plug") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(16f, 7f); lineTo(16f, 3f); lineTo(14f, 3f); lineTo(14f, 7f)
+                lineTo(10f, 7f); lineTo(10f, 3f); lineTo(8f, 3f); lineTo(8f, 7f)
+                lineTo(6f, 7f); lineTo(6f, 12.5f)
+                curveTo(6f, 15.53f, 8.21f, 18.04f, 11f, 18.44f)
+                lineTo(11f, 21f); lineTo(13f, 21f); lineTo(13f, 18.44f)
+                curveTo(15.79f, 18.04f, 18f, 15.53f, 18f, 12.5f)
+                lineTo(18f, 7f); close()
+            }
+        }
+    }
+
+    val Pin: ImageVector by lazy {
+        icon("Pin") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(12f, 2f); curveTo(8.13f, 2f, 5f, 5.13f, 5f, 9f)
+                curveTo(5f, 14.25f, 12f, 22f, 12f, 22f)
+                reflectiveCurveTo(19f, 14.25f, 19f, 9f)
+                curveTo(19f, 5.13f, 15.87f, 2f, 12f, 2f); close()
+                moveTo(12f, 11.5f); curveTo(10.62f, 11.5f, 9.5f, 10.38f, 9.5f, 9f)
+                reflectiveCurveTo(10.62f, 6.5f, 12f, 6.5f)
+                reflectiveCurveTo(14.5f, 7.62f, 14.5f, 9f)
+                reflectiveCurveTo(13.38f, 11.5f, 12f, 11.5f); close()
+            }
+        }
+    }
+
+    val Check: ImageVector by lazy {
+        icon("Check") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(9f, 16.17f); lineTo(4.83f, 12f); lineTo(3.41f, 13.41f)
+                lineTo(9f, 19f); lineTo(21f, 7f); lineTo(19.59f, 5.59f); close()
+            }
+        }
+    }
+
+    val HomeBolt: ImageVector by lazy {
+        icon("HomeBolt") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(12f, 3f); lineTo(3f, 10.5f); lineTo(3f, 20f)
+                curveTo(3f, 20.55f, 3.45f, 21f, 4f, 21f); lineTo(20f, 21f)
+                curveTo(20.55f, 21f, 21f, 20.55f, 21f, 20f); lineTo(21f, 10.5f); close()
+                moveTo(11f, 18.5f); lineTo(12f, 14f); lineTo(9.2f, 14f)
+                lineTo(13f, 8f); lineTo(12f, 12.5f); lineTo(14.8f, 12.5f); close()
+            }
+        }
+    }
+
+    val BatterySide: ImageVector by lazy {
+        icon("BatterySide") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(4f, 7f); curveTo(2.9f, 7f, 2f, 7.9f, 2f, 9f); lineTo(2f, 15f)
+                curveTo(2f, 16.1f, 2.9f, 17f, 4f, 17f); lineTo(18f, 17f)
+                curveTo(19.1f, 17f, 20f, 16.1f, 20f, 15f); lineTo(20f, 9f)
+                curveTo(20f, 7.9f, 19.1f, 7f, 18f, 7f); close()
+                moveTo(21f, 10.2f); lineTo(22.5f, 10.2f); lineTo(22.5f, 13.8f); lineTo(21f, 13.8f); close()
+                moveTo(4f, 9f); lineTo(18f, 9f); lineTo(18f, 15f); lineTo(4f, 15f); close()
+                moveTo(5.5f, 10.3f); lineTo(13.5f, 10.3f); lineTo(13.5f, 13.7f); lineTo(5.5f, 13.7f); close()
+            }
+        }
+    }
+
     private inline fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
         ImageVector.Builder(
             name = name,

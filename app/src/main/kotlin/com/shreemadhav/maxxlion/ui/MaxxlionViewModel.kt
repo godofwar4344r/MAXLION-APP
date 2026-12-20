@@ -67,9 +67,13 @@ data class CloudSyncUiState(
 data class AccountUiState(
     val ownerName: String = "",
     val ownerPhone: String = "",
+    val ownerEmail: String = "",
     val city: String = AppSettingsStore.DEFAULT_CITY,
     val technicianMode: Boolean = true,
     val registeredDevices: List<String> = emptyList(),
+    val pairedUnitId: String = "",
+    val isSignedIn: Boolean = false,
+    val authError: String? = null,
     val statusBanner: String? = null
 )
 
@@ -109,9 +113,12 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
         AccountUiState(
             ownerName = AppSettingsStore.getOwnerName(app),
             ownerPhone = AppSettingsStore.getOwnerPhone(app),
+            ownerEmail = AppSettingsStore.getOwnerEmail(app),
             city = AppSettingsStore.getCity(app),
             technicianMode = AppSettingsStore.isTechnicianMode(app),
-            registeredDevices = AppSettingsStore.getRegisteredDevices(app)
+            registeredDevices = AppSettingsStore.getRegisteredDevices(app),
+            pairedUnitId = AppSettingsStore.getPairedUnitId(app),
+            isSignedIn = AppSettingsStore.isSignedIn(app)
         )
     )
     val accountState: StateFlow<AccountUiState> = _accountState.asStateFlow()
@@ -522,7 +529,71 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
     fun disconnectBle() = bleManager.disconnect()
     fun startBleSimulator(protocol: BmsProtocolType) = bleManager.startSimulatedBattery(protocol)
 
-    // Account & Profile Controls
+    // Account & Auth Controls (local until backend + OTP phase)
+    fun signIn(identifier: String, password: String) {
+        val cleanId = identifier.trim()
+        if (cleanId.isEmpty() || password.isEmpty()) {
+            _accountState.update { it.copy(authError = "Enter your phone/email and password.") }
+            return
+        }
+        val savedHash = AppSettingsStore.getPasswordHash(app)
+        val savedPhone = AppSettingsStore.getOwnerPhone(app)
+        val savedEmail = AppSettingsStore.getOwnerEmail(app)
+        if (savedHash.isEmpty()) {
+            _accountState.update {
+                it.copy(authError = "No account found on this device. Tap Scan & Connect to set up.")
+            }
+            return
+        }
+        val idMatches = cleanId.equals(savedEmail, ignoreCase = true) ||
+            cleanId.filter { it.isDigit() }.let { digits ->
+                digits.isNotEmpty() && savedPhone.filter { it.isDigit() }.endsWith(digits.takeLast(10))
+            }
+        val passMatches = AppSettingsStore.hashPassword(password) == savedHash
+        if (!idMatches || !passMatches) {
+            _accountState.update { it.copy(authError = "Invalid phone/email or password.") }
+            return
+        }
+        AppSettingsStore.setSignedIn(app, true)
+        _accountState.update { it.copy(isSignedIn = true, authError = null) }
+    }
+
+    fun completeQrAccountSetup(unitId: String, mobile: String, email: String, password: String) {
+        val cleanUnit = unitId.trim()
+        val cleanMobile = mobile.trim()
+        val cleanEmail = email.trim()
+        AppSettingsStore.setOwnerPhone(app, cleanMobile)
+        AppSettingsStore.setOwnerEmail(app, cleanEmail)
+        AppSettingsStore.setPasswordHash(app, AppSettingsStore.hashPassword(password))
+        AppSettingsStore.setPairedUnitId(app, cleanUnit)
+        AppSettingsStore.setSignedIn(app, true)
+        val updatedDevices = AppSettingsStore.addRegisteredDevice(app, cleanUnit)
+        _accountState.update {
+            it.copy(
+                ownerPhone = cleanMobile,
+                ownerEmail = cleanEmail,
+                pairedUnitId = cleanUnit,
+                registeredDevices = updatedDevices,
+                isSignedIn = true,
+                authError = null,
+                statusBanner = "Account linked to $cleanUnit"
+            )
+        }
+        // If no live physical inverter is connected yet, start demo telemetry seamlessly so the owner can inspect the app
+        if (!_inverterState.value.isConnected && !_inverterState.value.isSimulatorMode) {
+            toggleSimulatorMode(true)
+        }
+    }
+
+    fun signOut() {
+        AppSettingsStore.setSignedIn(app, false)
+        _accountState.update { it.copy(isSignedIn = false, authError = null) }
+    }
+
+    fun clearAuthError() {
+        _accountState.update { it.copy(authError = null) }
+    }
+
     fun saveAccountProfile(name: String, phone: String, city: String) {
         AppSettingsStore.setOwnerName(app, name)
         AppSettingsStore.setOwnerPhone(app, phone)

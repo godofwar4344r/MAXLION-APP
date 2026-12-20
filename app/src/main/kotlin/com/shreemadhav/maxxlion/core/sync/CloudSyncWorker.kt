@@ -69,6 +69,10 @@ object AppSettingsStore {
     private const val KEY_SSID_PREFIX = "ssid_prefix"
     private const val KEY_OWNER_NAME = "owner_name"
     private const val KEY_OWNER_PHONE = "owner_phone"
+    private const val KEY_OWNER_EMAIL = "owner_email"
+    private const val KEY_PASSWORD_HASH = "account_password_hash"
+    private const val KEY_IS_SIGNED_IN = "is_signed_in"
+    private const val KEY_PAIRED_UNIT_ID = "paired_unit_id"
     private const val KEY_TECH_MODE = "technician_mode"
     private const val KEY_REGISTERED_DEVICES = "registered_devices"
 
@@ -120,6 +124,40 @@ object AppSettingsStore {
 
     fun setOwnerPhone(context: Context, phone: String) {
         prefs(context).edit().putString(KEY_OWNER_PHONE, phone.trim()).apply()
+    }
+
+    fun getOwnerEmail(context: Context): String =
+        prefs(context).getString(KEY_OWNER_EMAIL, "") ?: ""
+
+    fun setOwnerEmail(context: Context, email: String) {
+        prefs(context).edit().putString(KEY_OWNER_EMAIL, email.trim()).apply()
+    }
+
+    fun getPasswordHash(context: Context): String =
+        prefs(context).getString(KEY_PASSWORD_HASH, "") ?: ""
+
+    fun setPasswordHash(context: Context, hash: String) {
+        prefs(context).edit().putString(KEY_PASSWORD_HASH, hash).apply()
+    }
+
+    fun isSignedIn(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_IS_SIGNED_IN, false)
+
+    fun setSignedIn(context: Context, signedIn: Boolean) {
+        prefs(context).edit().putBoolean(KEY_IS_SIGNED_IN, signedIn).apply()
+    }
+
+    fun getPairedUnitId(context: Context): String =
+        prefs(context).getString(KEY_PAIRED_UNIT_ID, "") ?: ""
+
+    fun setPairedUnitId(context: Context, unitId: String) {
+        prefs(context).edit().putString(KEY_PAIRED_UNIT_ID, unitId.trim()).apply()
+    }
+
+    fun hashPassword(plain: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(plain.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
     fun isTechnicianMode(context: Context): Boolean =

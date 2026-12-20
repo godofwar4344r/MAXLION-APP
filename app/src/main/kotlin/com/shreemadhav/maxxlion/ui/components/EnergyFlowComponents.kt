@@ -297,7 +297,7 @@ fun EnergyFlowCard(
                     label = "Home AC Load",
                     primaryValue = "%.0f W".format(telemetry.powerWatts),
                     secondaryValue = "%.0f%% load".format(telemetry.loadPercent),
-                    icon = MaxxlionIcons.Info,
+                    icon = MaxxlionIcons.Bolt,
                     accentColor = MaxxlionCyan,
                     isActive = loadActive,
                     modifier = Modifier.weight(1f)
