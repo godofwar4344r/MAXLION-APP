@@ -64,6 +64,15 @@ data class CloudSyncUiState(
     val lastSyncMessage: String? = null
 )
 
+data class AccountUiState(
+    val ownerName: String = "",
+    val ownerPhone: String = "",
+    val city: String = AppSettingsStore.DEFAULT_CITY,
+    val technicianMode: Boolean = true,
+    val registeredDevices: List<String> = emptyList(),
+    val statusBanner: String? = null
+)
+
 class MaxxlionViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as MaxxlionApp
@@ -95,6 +104,17 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
         )
     )
     val cloudState: StateFlow<CloudSyncUiState> = _cloudState.asStateFlow()
+
+    private val _accountState = MutableStateFlow(
+        AccountUiState(
+            ownerName = AppSettingsStore.getOwnerName(app),
+            ownerPhone = AppSettingsStore.getOwnerPhone(app),
+            city = AppSettingsStore.getCity(app),
+            technicianMode = AppSettingsStore.isTechnicianMode(app),
+            registeredDevices = AppSettingsStore.getRegisteredDevices(app)
+        )
+    )
+    val accountState: StateFlow<AccountUiState> = _accountState.asStateFlow()
 
     private var pollingJob: Job? = null
     private var lastLoggedFaultSignature: String? = null
@@ -160,7 +180,6 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
         }
 
         val res = apiClient.getCurrentParams(state.gatewayUrl)
-        // Ignore stale live HTTP results if the user switched to Demo Mode while the request was in flight.
         if (_inverterState.value.isSimulatorMode) return
 
         res.onSuccess { resp ->
@@ -185,8 +204,12 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
                         telemetry = parsed
                     )
                 }
+                parsed.espName?.takeIf { it.isNotBlank() }?.let { serial ->
+                    val updated = AppSettingsStore.addRegisteredDevice(app, serial)
+                    _accountState.update { it.copy(registeredDevices = updated) }
+                }
                 if (_inverterState.value.versionInfo == null && !_inverterState.value.isSimulatorMode) {
-                    fetchVersionInternal(state.gatewayUrl)
+                    fetchVersionInternal(state.gatewayUrl, silent = true)
                 }
                 maybeEnqueueFaultOrSnapshot(parsed, isSimulated = false)
             }.onFailure { parseErr ->
@@ -233,7 +256,7 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
     }
 
     private suspend fun maybeEnqueueFaultOrSnapshot(telemetry: InverterTelemetry, isSimulated: Boolean) {
-        if (isSimulated) return // Do not pollute real cloud queue with simulated frames unless user taps manual snapshot
+        if (isSimulated) return
         val faultSig = "${telemetry.errorCode}:${telemetry.err2dcCode}:${telemetry.err3pvCode}"
         val now = System.currentTimeMillis()
         val isNewFault = telemetry.hasFault && faultSig != lastLoggedFaultSignature
@@ -244,7 +267,10 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
             if (!telemetry.hasFault) lastLoggedFaultSignature = null
             lastAutoSnapshotMs = now
 
-            val serial = wifiRouteState.value.ssid ?: "PAB500W3V2M_LOCAL"
+            val serial = telemetry.espName
+                ?.takeIf { it.isNotBlank() }
+                ?: wifiRouteState.value.ssid
+                ?: "PAB500W3V2M_LOCAL"
             val city = _cloudState.value.gpsCity
             withContext(Dispatchers.IO) {
                 queueStore.enqueue(
@@ -358,23 +384,24 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
                 }
                 return@launch
             }
-            fetchVersionInternal(_inverterState.value.gatewayUrl)
+            fetchVersionInternal(_inverterState.value.gatewayUrl, silent = false)
             _inverterState.update { it.copy(isActionBusy = false) }
         }
     }
 
-    private suspend fun fetchVersionInternal(baseUrl: String) {
+    private suspend fun fetchVersionInternal(baseUrl: String, silent: Boolean) {
         apiClient.readVersion(baseUrl).onSuccess { resp ->
             if (_inverterState.value.isSimulatorMode) return
             val parsed = InverterParser.parseVersion(resp.body)
             _inverterState.update {
                 it.copy(
                     versionInfo = parsed,
-                    actionBannerMessage = "Firmware read (${parsed.byteLength} bytes)"
+                    actionBannerMessage = if (silent) it.actionBannerMessage
+                    else "Firmware read (${parsed.byteLength} bytes)"
                 )
             }
         }.onFailure { err ->
-            if (_inverterState.value.isSimulatorMode) return
+            if (_inverterState.value.isSimulatorMode || silent) return
             _inverterState.update {
                 it.copy(actionBannerMessage = "Version read failed: ${err.message}")
             }
@@ -399,7 +426,7 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
                 _inverterState.update {
                     it.copy(
                         isActionBusy = false,
-                        actionBannerMessage = "Low-SOC shutdown updated to $socPercent% (HTTP ${resp.statusCode})"
+                        actionBannerMessage = "Low-SOC shutdown updated to ${"%02d".format(socPercent)}% (HTTP ${resp.statusCode})"
                     )
                 }
             }.onFailure { err ->
@@ -407,6 +434,37 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
                     it.copy(
                         isActionBusy = false,
                         actionBannerMessage = "POST /soc_set failed: ${err.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun setControllerChannel(channelHex: Char) {
+        viewModelScope.launch {
+            val cleanHex = channelHex.uppercaseChar()
+            _inverterState.update { it.copy(isActionBusy = true, actionBannerMessage = null) }
+            if (_inverterState.value.isSimulatorMode) {
+                _inverterState.update {
+                    it.copy(
+                        isActionBusy = false,
+                        actionBannerMessage = "Simulator controller channel set to $cleanHex"
+                    )
+                }
+                return@launch
+            }
+            apiClient.setControllerChannel(_inverterState.value.gatewayUrl, cleanHex).onSuccess { resp ->
+                _inverterState.update {
+                    it.copy(
+                        isActionBusy = false,
+                        actionBannerMessage = "Controller channel '$cleanHex' sent (HTTP ${resp.statusCode})"
+                    )
+                }
+            }.onFailure { err ->
+                _inverterState.update {
+                    it.copy(
+                        isActionBusy = false,
+                        actionBannerMessage = "POST /channel_set failed: ${err.message}"
                     )
                 }
             }
@@ -428,17 +486,19 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
                 return@launch
             }
             apiClient.restoreDefaults(_inverterState.value.gatewayUrl).onSuccess { resp ->
+                val msg = if (resp.statusCode == 202) {
+                    "Factory reset sent to controller (HTTP 202 unconfirmed)"
+                } else {
+                    "Factory defaults restored (HTTP ${resp.statusCode})"
+                }
                 _inverterState.update {
-                    it.copy(
-                        isActionBusy = false,
-                        actionBannerMessage = "Factory defaults restored (HTTP ${resp.statusCode})"
-                    )
+                    it.copy(isActionBusy = false, actionBannerMessage = msg)
                 }
             }.onFailure { err ->
                 _inverterState.update {
                     it.copy(
                         isActionBusy = false,
-                        actionBannerMessage = "POST /restore_defaults failed: ${err.message}"
+                        actionBannerMessage = "Restore defaults failed: ${err.message}"
                     )
                 }
             }
@@ -452,9 +512,55 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
     // BLE Battery Controls
     fun startBleScan() = bleManager.startScan()
     fun stopBleScan() = bleManager.stopScan()
-    fun connectBleDevice(device: DiscoveredBmsDevice) = bleManager.connect(device)
+    fun connectBleDevice(device: DiscoveredBmsDevice) {
+        if (!device.isSimulated) {
+            val updated = AppSettingsStore.addRegisteredDevice(app, device.name)
+            _accountState.update { it.copy(registeredDevices = updated) }
+        }
+        bleManager.connect(device)
+    }
     fun disconnectBle() = bleManager.disconnect()
     fun startBleSimulator(protocol: BmsProtocolType) = bleManager.startSimulatedBattery(protocol)
+
+    // Account & Profile Controls
+    fun saveAccountProfile(name: String, phone: String, city: String) {
+        AppSettingsStore.setOwnerName(app, name)
+        AppSettingsStore.setOwnerPhone(app, phone)
+        AppSettingsStore.setCity(app, city)
+        _accountState.update {
+            it.copy(
+                ownerName = name.trim(),
+                ownerPhone = phone.trim(),
+                city = city.trim(),
+                statusBanner = "Profile saved"
+            )
+        }
+        _cloudState.update { it.copy(gpsCity = city.trim()) }
+    }
+
+    fun toggleTechnicianMode(enabled: Boolean) {
+        AppSettingsStore.setTechnicianMode(app, enabled)
+        _accountState.update {
+            it.copy(
+                technicianMode = enabled,
+                statusBanner = if (enabled) "Technician Diagnostics enabled" else "Customer Mode enabled"
+            )
+        }
+    }
+
+    fun registerSerialManually(serial: String) {
+        val updated = AppSettingsStore.addRegisteredDevice(app, serial)
+        _accountState.update {
+            it.copy(
+                registeredDevices = updated,
+                statusBanner = if (serial.isNotBlank()) "Registered ${serial.trim()}" else null
+            )
+        }
+    }
+
+    fun dismissAccountBanner() {
+        _accountState.update { it.copy(statusBanner = null) }
+    }
 
     // Cloud Sync Controls
     fun updateCloudConfig(baseUrl: String, city: String) {
@@ -467,6 +573,7 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
                 hasValidatedInternet = cloudClient.hasValidatedInternet()
             )
         }
+        _accountState.update { it.copy(city = city.trim()) }
     }
 
     fun enqueueManualSnapshot() {
@@ -477,7 +584,10 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
 
             withContext(Dispatchers.IO) {
                 if (inv != null) {
-                    val serial = wifiRouteState.value.ssid ?: "PAB500W3V2M_LOCAL"
+                    val serial = inv.espName
+                        ?.takeIf { it.isNotBlank() }
+                        ?: wifiRouteState.value.ssid
+                        ?: "PAB500W3V2M_LOCAL"
                     queueStore.enqueue(
                         deviceSerial = serial,
                         modelType = "Inverter",

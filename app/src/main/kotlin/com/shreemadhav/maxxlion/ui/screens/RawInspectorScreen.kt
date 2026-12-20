@@ -1,5 +1,8 @@
 package com.shreemadhav.maxxlion.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.shreemadhav.maxxlion.ui.theme.MaxxlionAmber
-import com.shreemadhav.maxxlion.ui.theme.MaxxlionEmerald
-import com.shreemadhav.maxxlion.ui.theme.MaxxlionIcons
-import com.shreemadhav.maxxlion.ui.theme.MaxxlionRed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,15 +36,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shreemadhav.maxxlion.core.network.WifiRouteState
 import com.shreemadhav.maxxlion.ui.InverterUiState
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionAmber
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionCyan
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionEmerald
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionIcons
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionRed
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -58,9 +58,10 @@ fun RawInspectorScreen(
     onTogglePolling: (Boolean) -> Unit,
     onPollNow: () -> Unit,
     onToggleSimFault: (Boolean) -> Unit,
-    onReadVersion: () -> Unit
+    onReadVersion: () -> Unit,
+    onBack: (() -> Unit)? = null
 ) {
-    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     var copiedBanner by remember { mutableStateOf(false) }
     val telemetry = state.telemetry
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
@@ -84,11 +85,21 @@ fun RawInspectorScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "On-Site Field Verification & Raw Inspector",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "On-Site Field Verification & Raw Inspector",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (onBack != null) {
+                            OutlinedButton(onClick = onBack) { Text("Done") }
+                        }
+                    }
                     Text(
                         text = "Endpoint: ${state.gatewayUrl}/get_current_params",
                         style = MaterialTheme.typography.bodySmall,
@@ -98,7 +109,7 @@ fun RawInspectorScreen(
                         text = "Route: ${
                             if (state.boundViaWifiNetwork) "Pinned to Wi-Fi Network (${wifiState.networkHandleId ?: "-"})"
                             else "Default OS Route"
-                        } | SSID: ${wifiState.ssid ?: "Unknown"}",
+                        } | SSID: ${wifiState.ssid ?: telemetry?.espName ?: "Unknown"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -112,6 +123,12 @@ fun RawInspectorScreen(
                         Text(
                             text = "Last Frame: ${timeFormat.format(Date(telemetry.fetchedAtEpochMs))} (${if (telemetry.isSimulated) "SIMULATOR" else "LIVE HARDWARE"})",
                             style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Identity: ${telemetry.espName ?: "-"} | FW: ${telemetry.espVersion ?: "-"} | Valid: inv=${telemetry.inverterValid ?: "-"}, dc=${telemetry.dcValid ?: "-"}, pv=${telemetry.pvValid ?: "-"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = if (telemetry.allFramesValid) MaxxlionCyan else MaxxlionAmber
                         )
                     }
                     state.lastError?.let { err ->
@@ -173,14 +190,13 @@ fun RawInspectorScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "No /get_current_params payload received yet. Connect to PAB500W3V2M_XXXXXX / MAXXLION_XXXXXX Wi-Fi (pass 12345678) or enable Demo Simulator on the Inverter tab.",
+                        text = "No /get_current_params payload received yet. Connect to PAB500W3V2M_XXXXXX / MAXXLION_XXXXXX Wi-Fi (pass 12345678) or enable Demo Simulator on the Home tab.",
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
             }
         } else {
-            // Side-by-side Scaling Verification Table
             item {
                 Text(
                     text = "Scaling Verification (Compare vs 2.4\" LCD)",
@@ -241,7 +257,13 @@ fun RawInspectorScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            text = "Bits: 0=Inverter(${telemetry.dcState.isInverter}), 1=Bypass(${telemetry.dcState.isBypass}), 2=GridChg(${telemetry.dcState.isGridCharging}), 3=PVChg(${telemetry.dcState.isPvCharging}), 13=AUTO(${telemetry.dcState.isAutoMode}), 14=UPS(${telemetry.dcState.isUpsMode})",
+                            text = "Active Bits: ${telemetry.dcState.activeBitIndices.joinToString(", ").ifEmpty { "None" }}",
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaxxlionCyan
+                        )
+                        Text(
+                            text = "Decoded: 0=Inverter(${telemetry.dcState.isInverter}), 1=Bypass(${telemetry.dcState.isBypass}), 2=GridChg(${telemetry.dcState.isGridCharging}), 3=PVChg(${telemetry.dcState.isPvCharging}), 13=AUTO(${telemetry.dcState.isAutoMode}), 14=UPS(${telemetry.dcState.isUpsMode})",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -249,7 +271,32 @@ fun RawInspectorScreen(
                 }
             }
 
-            // Extra / Undocumented JSON keys if the firmware sends more
+            if (telemetry.legacyKeys.isNotEmpty()) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Legacy Unupdated Firmware Fields (Informational)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Per PAB500W3V2M_Iset spec, 0x55/0x56 decoders do not update these fields.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            telemetry.legacyKeys.forEach { (k, v) ->
+                                Text("$k = $v", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+
             if (telemetry.extraKeys.isNotEmpty()) {
                 item {
                     Card(
@@ -285,7 +332,8 @@ fun RawInspectorScreen(
                         ) {
                             Text("Raw /get_current_params JSON", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             OutlinedButton(onClick = {
-                                clipboard.setText(AnnotatedString(telemetry.prettyJson))
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("MAXXLION Telemetry", telemetry.prettyJson))
                                 copiedBanner = true
                             }) {
                                 Icon(MaxxlionIcons.Copy, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -327,11 +375,12 @@ fun RawInspectorScreen(
                         }
                         val ver = state.versionInfo
                         if (ver != null) {
-                            Text("Bytes: ${ver.byteLength}", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                            Text("Front [0..10] : \"${ver.frontVersion}\"", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                            Text("Rear [10..20] : \"${ver.rearVersion}\"", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                            Text("Csum [20..40] : \"${ver.checksums}\"", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                            Text("Raw           : \"${ver.rawText}\"", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                            Text("Bytes       : ${ver.byteLength}", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                            Text("Front [0..10)  : \"${ver.frontVersion}\"", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                            Text("Rear [10..20)  : \"${ver.rearVersion}\"", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                            Text("FrntC [20..30) : \"${ver.frontChecksum}\"", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                            Text("RearC [30..40) : \"${ver.rearChecksum}\"", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                            Text("Raw            : \"${ver.rawText}\"", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                         } else {
                             Text("Tap Fetch to query GET /read_version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

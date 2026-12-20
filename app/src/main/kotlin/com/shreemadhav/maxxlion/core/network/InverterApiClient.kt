@@ -49,11 +49,30 @@ class InverterApiClient(
         url = "${baseUrl.trimEnd('/')}/read_version"
     )
 
+    /**
+     * Sets Low-SOC shutdown threshold (%) via POST /soc_set.
+     * Spec requires two ASCII decimal digits (e.g., "05" or "20") with form-urlencoded header.
+     */
     suspend fun setLowSocThreshold(baseUrl: String, socPercent: Int): Result<HttpRawResponse> =
         withContext(Dispatchers.IO) {
             val clamped = socPercent.coerceIn(0, 100)
+            val payload = if (clamped < 100) "%02d".format(clamped) else "100"
             val url = "${baseUrl.trimEnd('/')}/soc_set"
-            val body = clamped.toString()
+            val body = payload.toRequestBody("application/x-www-form-urlencoded".toMediaType())
+            executePost(url, body)
+        }
+
+    /**
+     * Sets controller channel via POST /channel_set using one ASCII hex character (0..F).
+     */
+    suspend fun setControllerChannel(baseUrl: String, channelHex: Char): Result<HttpRawResponse> =
+        withContext(Dispatchers.IO) {
+            val upper = channelHex.uppercaseChar()
+            require(upper in '0'..'9' || upper in 'A'..'F') {
+                "Channel must be a single hex character (0-9, A-F)"
+            }
+            val url = "${baseUrl.trimEnd('/')}/channel_set"
+            val body = upper.toString()
                 .toRequestBody("application/x-www-form-urlencoded".toMediaType())
             executePost(url, body)
         }
@@ -91,7 +110,12 @@ class InverterApiClient(
             val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw IOException("HTTP ${response.code}: ${text.take(120)}")
+                val hint = when (response.code) {
+                    409 -> "Device busy (HTTP 409) — wait 2s and retry"
+                    500 -> "Inverter controller timeout/failure (HTTP 500)"
+                    else -> "HTTP ${response.code}: ${text.take(120)}"
+                }
+                throw IOException(hint)
             }
             HttpRawResponse(
                 statusCode = response.code,

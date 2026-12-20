@@ -54,6 +54,7 @@ class VirtualInverterState:
     err2dc_code: int = 0
     err3pv_code: int = 0
     dc_state_bits: int = DEFAULT_DC_STATE
+    channel_hex: str = "0"
     tick: int = 0
     sync_clock: bool = False
     recent_clients: deque[dict[str, str]] = field(default_factory=lambda: deque(maxlen=12), repr=False)
@@ -188,8 +189,14 @@ class VirtualInverterState:
             dc_state = self.dc_state_bits
 
             return {
+                "ESP_version": "PAB500W3V2M_0x978F",
+                "ESP_name": "PAB500W3V2M_VIRTUAL",
+                "inverter_valid": True,
+                "dc_valid": True,
+                "pv_valid": True,
                 "V_ac": v_ac,
                 "I_ac": i_ac,
+                "V_dc": 4071,
                 "Fout": f_out,
                 "Power": power,
                 "Power_display": power_display,
@@ -199,12 +206,17 @@ class VirtualInverterState:
                 "Vpvi": vpvi,
                 "Ppvo": ppvo,
                 "Vac": vac_grid,
+                "Iac": 0,
+                "PllAmplitude": f_out,
+                "T_pcb_1": temp_battery + 18,
                 "TempBattery": temp_battery,
                 "Tigbt": temp_igbt,
+                "RuntimeSeconds": int(time.monotonic()),
                 "DCState": dc_state,
                 "Error": self.error_code,
                 "Err2dc": self.err2dc_code,
                 "Err3pv": self.err3pv_code,
+                "Channel": self.channel_hex,
                 "SimLowSoc": self.low_soc_percent,
             }
 
@@ -786,6 +798,18 @@ def _make_inverter_handler(state: VirtualInverterState) -> type[BaseHTTPRequestH
                     return
                 state.record_client(self.client_address[0], "POST", f"{path} ({updated}%)", 200)
                 self._send_text(HTTPStatus.OK, f"OK: Low-SOC={updated}%")
+                return
+
+            if path == "/channel_set":
+                ch_text = raw_body.decode("utf-8", errors="replace").strip().upper()
+                if len(ch_text) != 1 or ch_text not in "0123456789ABCDEF":
+                    state.record_client(self.client_address[0], "POST", path, 400)
+                    self._send_text(HTTPStatus.BAD_REQUEST, "Expected 1 ASCII hex character (0-9, A-F)")
+                    return
+                with state._lock:
+                    state.channel_hex = ch_text
+                state.record_client(self.client_address[0], "POST", f"{path} ({ch_text})", 200)
+                self._send_text(HTTPStatus.OK, f"OK: Channel={ch_text}")
                 return
 
             if path == "/restore_defaults":

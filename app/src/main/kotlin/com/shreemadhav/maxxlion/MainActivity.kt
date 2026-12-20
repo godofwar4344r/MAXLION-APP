@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -54,20 +55,22 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.shreemadhav.maxxlion.ui.MaxxlionViewModel
+import com.shreemadhav.maxxlion.ui.screens.AccountScreen
 import com.shreemadhav.maxxlion.ui.screens.BatteryScreen
 import com.shreemadhav.maxxlion.ui.screens.CloudSyncScreen
 import com.shreemadhav.maxxlion.ui.screens.InverterScreen
 import com.shreemadhav.maxxlion.ui.screens.RawInspectorScreen
 import com.shreemadhav.maxxlion.ui.theme.MAXXLIONSmartPowerTheme
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionAmber
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionCyan
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionEmerald
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionIcons
 
 enum class MaxxlionTab(val label: String, val icon: ImageVector) {
     INVERTER("Home", MaxxlionIcons.Bolt),
-    INSPECTOR("Inspector", MaxxlionIcons.Code),
     BATTERY("Batteries", MaxxlionIcons.Battery),
-    CLOUD("Cloud", MaxxlionIcons.Cloud)
+    CLOUD("Cloud", MaxxlionIcons.Cloud),
+    ACCOUNT("Account", MaxxlionIcons.Person)
 }
 
 class MainActivity : ComponentActivity() {
@@ -87,6 +90,7 @@ class MainActivity : ComponentActivity() {
 fun MaxxlionAppShell(vm: MaxxlionViewModel = viewModel()) {
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(MaxxlionTab.INVERTER) }
+    var showRawInspector by rememberSaveable { mutableStateOf(false) }
 
     val inverterState by vm.inverterState.collectAsStateWithLifecycle()
     val wifiState by vm.wifiRouteState.collectAsStateWithLifecycle()
@@ -95,6 +99,7 @@ fun MaxxlionAppShell(vm: MaxxlionViewModel = viewModel()) {
     val discoveredBatteries by vm.discoveredBatteries.collectAsStateWithLifecycle()
     val batteryTelemetry by vm.batteryTelemetry.collectAsStateWithLifecycle()
     val cloudState by vm.cloudState.collectAsStateWithLifecycle()
+    val accountState by vm.accountState.collectAsStateWithLifecycle()
 
     val requiredPermissions = buildList {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -183,8 +188,22 @@ fun MaxxlionAppShell(vm: MaxxlionViewModel = viewModel()) {
                                 Text("Grant Perms")
                             }
                         }
+                        if (accountState.technicianMode) {
+                            IconButton(
+                                onClick = { showRawInspector = !showRawInspector }
+                            ) {
+                                Icon(
+                                    imageVector = MaxxlionIcons.Code,
+                                    contentDescription = "Raw Field Inspector",
+                                    tint = if (showRawInspector) MaxxlionCyan else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         Surface(
-                            onClick = { selectedTab = MaxxlionTab.INVERTER },
+                            onClick = {
+                                showRawInspector = false
+                                selectedTab = MaxxlionTab.INVERTER
+                            },
                             shape = CircleShape,
                             color = pillColor.copy(alpha = 0.14f),
                             border = BorderStroke(1.dp, pillColor.copy(alpha = 0.45f)),
@@ -224,13 +243,16 @@ fun MaxxlionAppShell(vm: MaxxlionViewModel = viewModel()) {
                 ) {
                     MaxxlionTab.entries.forEach { tab ->
                         NavigationBarItem(
-                            selected = selectedTab == tab,
-                            onClick = { selectedTab = tab },
+                            selected = !showRawInspector && selectedTab == tab,
+                            onClick = {
+                                showRawInspector = false
+                                selectedTab = tab
+                            },
                             icon = { Icon(tab.icon, contentDescription = tab.label) },
                             label = {
                                 Text(
                                     text = tab.label,
-                                    fontWeight = if (selectedTab == tab) FontWeight.SemiBold else FontWeight.Normal
+                                    fontWeight = if (!showRawInspector && selectedTab == tab) FontWeight.SemiBold else FontWeight.Normal
                                 )
                             },
                             alwaysShowLabel = true,
@@ -252,47 +274,62 @@ fun MaxxlionAppShell(vm: MaxxlionViewModel = viewModel()) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (selectedTab) {
-                MaxxlionTab.INVERTER -> InverterScreen(
-                    state = inverterState,
-                    wifiState = wifiState,
-                    onToggleSimulator = vm::toggleSimulatorMode,
-                    onConnectSoftAp = vm::connectToSoftAp,
-                    onOpenWifiSettings = vm::openWifiSettings,
-                    onRefreshWifi = vm::refreshWifiBinding,
-                    onReadVersion = vm::readFirmwareVersion,
-                    onSetLowSoc = vm::setLowSocShutdown,
-                    onRestoreDefaults = vm::restoreFactoryDefaults,
-                    onUpdateGatewayUrl = vm::updateGatewayUrl,
-                    onOpenRawInspector = { selectedTab = MaxxlionTab.INSPECTOR },
-                    onDismissBanner = vm::dismissActionBanner
-                )
-                MaxxlionTab.INSPECTOR -> RawInspectorScreen(
+            if (showRawInspector) {
+                RawInspectorScreen(
                     state = inverterState,
                     wifiState = wifiState,
                     onTogglePolling = vm::togglePolling,
                     onPollNow = vm::pollImmediately,
                     onToggleSimFault = vm::toggleSimulatorFault,
-                    onReadVersion = vm::readFirmwareVersion
+                    onReadVersion = vm::readFirmwareVersion,
+                    onBack = { showRawInspector = false }
                 )
-                MaxxlionTab.BATTERY -> BatteryScreen(
-                    connectionState = bleState,
-                    statusMessage = bleStatus,
-                    discoveredDevices = discoveredBatteries,
-                    telemetry = batteryTelemetry,
-                    onStartScan = vm::startBleScan,
-                    onStopScan = vm::stopBleScan,
-                    onConnectDevice = vm::connectBleDevice,
-                    onDisconnect = vm::disconnectBle,
-                    onStartSimulator = vm::startBleSimulator
-                )
-                MaxxlionTab.CLOUD -> CloudSyncScreen(
-                    state = cloudState,
-                    onUpdateConfig = vm::updateCloudConfig,
-                    onEnqueueSnapshot = vm::enqueueManualSnapshot,
-                    onSyncNow = vm::syncNow,
-                    onClearSynced = vm::clearSyncedRecords
-                )
+            } else {
+                when (selectedTab) {
+                    MaxxlionTab.INVERTER -> InverterScreen(
+                        state = inverterState,
+                        wifiState = wifiState,
+                        technicianMode = accountState.technicianMode,
+                        onToggleSimulator = vm::toggleSimulatorMode,
+                        onConnectSoftAp = vm::connectToSoftAp,
+                        onOpenWifiSettings = vm::openWifiSettings,
+                        onRefreshWifi = vm::refreshWifiBinding,
+                        onReadVersion = vm::readFirmwareVersion,
+                        onSetLowSoc = vm::setLowSocShutdown,
+                        onSetChannel = vm::setControllerChannel,
+                        onRestoreDefaults = vm::restoreFactoryDefaults,
+                        onUpdateGatewayUrl = vm::updateGatewayUrl,
+                        onOpenRawInspector = { showRawInspector = true },
+                        onDismissBanner = vm::dismissActionBanner
+                    )
+                    MaxxlionTab.BATTERY -> BatteryScreen(
+                        connectionState = bleState,
+                        statusMessage = bleStatus,
+                        discoveredDevices = discoveredBatteries,
+                        telemetry = batteryTelemetry,
+                        onStartScan = vm::startBleScan,
+                        onStopScan = vm::stopBleScan,
+                        onConnectDevice = vm::connectBleDevice,
+                        onDisconnect = vm::disconnectBle,
+                        onStartSimulator = vm::startBleSimulator
+                    )
+                    MaxxlionTab.CLOUD -> CloudSyncScreen(
+                        state = cloudState,
+                        onUpdateConfig = vm::updateCloudConfig,
+                        onEnqueueSnapshot = vm::enqueueManualSnapshot,
+                        onSyncNow = vm::syncNow,
+                        onClearSynced = vm::clearSyncedRecords
+                    )
+                    MaxxlionTab.ACCOUNT -> AccountScreen(
+                        accountState = accountState,
+                        inverterState = inverterState,
+                        onSaveProfile = vm::saveAccountProfile,
+                        onToggleTechnicianMode = vm::toggleTechnicianMode,
+                        onRegisterSerial = vm::registerSerialManually,
+                        onOpenRawInspector = { showRawInspector = true },
+                        onDismissBanner = vm::dismissAccountBanner
+                    )
+                }
             }
         }
     }

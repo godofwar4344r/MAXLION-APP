@@ -77,12 +77,14 @@ import kotlin.math.roundToInt
 fun InverterScreen(
     state: InverterUiState,
     wifiState: WifiRouteState,
+    technicianMode: Boolean = true,
     onToggleSimulator: (Boolean) -> Unit,
     onConnectSoftAp: (String) -> Unit,
     onOpenWifiSettings: () -> Unit,
     onRefreshWifi: () -> Unit,
     onReadVersion: () -> Unit,
     onSetLowSoc: (Int) -> Unit,
+    onSetChannel: (Char) -> Unit = {},
     onRestoreDefaults: () -> Unit,
     onUpdateGatewayUrl: (String) -> Unit,
     onOpenRawInspector: () -> Unit,
@@ -139,11 +141,12 @@ fun InverterScreen(
             }
         }
 
-        // Top clean Connection Hero Pill
+            // Top clean Connection Hero Pill
         item {
             ConnectionHeroCard(
                 state = state,
                 wifiState = wifiState,
+                technicianMode = technicianMode,
                 onOpenConnectSheet = { showConnectSheet = true },
                 onToggleDemo = { onToggleSimulator(!state.isSimulatorMode) }
             )
@@ -215,18 +218,19 @@ fun InverterScreen(
                     ) {
                         val gridActive = telemetry.gridVacVolts > 50.0
                         BentoMetricCard(
-                            title = "Grid Input",
-                            primaryValue = if (gridActive) "%.0f V".format(telemetry.gridVacVolts) else "Off-Grid",
-                            subtitle = if (gridActive) "%.2f Hz AC present".format(telemetry.fOutHz) else "Solar & Battery mode",
+                            title = if (gridActive) "Grid Input" else "DC Bus",
+                            primaryValue = if (gridActive) "%.0f V".format(telemetry.gridVacVolts) else "%.1f V".format(telemetry.vDcVolts),
+                            subtitle = if (gridActive) "%.2f Hz • Bus %.0fV".format(telemetry.gridFreqHz.takeIf { it > 1 } ?: telemetry.fOutHz, telemetry.vDcVolts) else "Off-Grid • Solar & Bat",
                             icon = MaxxlionIcons.Wifi,
                             accentColor = if (gridActive) MaxxlionCyan else MaxxlionEmerald,
                             modifier = Modifier.weight(1f)
                         )
-                        val thermalHot = telemetry.tempBatteryC > 45 || telemetry.tempIgbtC > 65
+                        val secondaryTemp = telemetry.secondaryTempC
+                        val thermalHot = secondaryTemp > 55 || telemetry.tempIgbtC > 65
                         BentoMetricCard(
                             title = "Thermal Health",
-                            primaryValue = "${telemetry.tempBatteryC}°C / ${telemetry.tempIgbtC}°C",
-                            subtitle = if (thermalHot) "Check ventilation" else "Battery • Inverter OK",
+                            primaryValue = "${secondaryTemp}°C / ${telemetry.tempIgbtC}°C",
+                            subtitle = if (thermalHot) "Check ventilation" else "${telemetry.secondaryTempLabel} • IGBT OK",
                             icon = MaxxlionIcons.Thermostat,
                             accentColor = if (thermalHot) MaxxlionRed else MaxxlionEmerald,
                             modifier = Modifier.weight(1f)
@@ -250,6 +254,8 @@ fun InverterScreen(
                     lowSocSlider = lowSocSlider,
                     onSliderChange = { lowSocSlider = it },
                     onSetLowSoc = onSetLowSoc,
+                    onSetChannel = onSetChannel,
+                    technicianMode = technicianMode,
                     showTechTools = showTechTools,
                     onToggleTechTools = { showTechTools = !showTechTools },
                     onReadVersion = onReadVersion,
@@ -474,6 +480,7 @@ fun InverterScreen(
 private fun ConnectionHeroCard(
     state: InverterUiState,
     wifiState: WifiRouteState,
+    technicianMode: Boolean,
     onOpenConnectSheet: () -> Unit,
     onToggleDemo: () -> Unit
 ) {
@@ -482,15 +489,19 @@ private fun ConnectionHeroCard(
         state.isConnected -> MaxxlionEmerald
         else -> MaxxlionCyan
     }
+    val deviceLabel = state.telemetry?.espName?.takeIf { it.isNotBlank() } ?: wifiState.ssid ?: "MAXXLION Inverter"
     val statusTitle = when {
         state.isSimulatorMode -> "Demo Mode Active"
-        state.isConnected -> "Connected to MAXXLION"
+        state.isConnected -> deviceLabel
         else -> "Ready to Connect"
     }
     val statusSubtitle = when {
         state.isSimulatorMode -> "Live simulated solar, battery & AC telemetry"
-        state.isConnected -> "${wifiState.ssid ?: "MAXXLION Inverter"} • Live telemetry"
-        else -> "Connect to inverter Wi-Fi or tap Try Live Demo to preview"
+        state.isConnected -> {
+            val fw = state.telemetry?.espVersion?.let { " • $it" } ?: ""
+            "Connected live$fw"
+        }
+        else -> "Connect to inverter Wi-Fi near your MAXXLION unit"
     }
 
     Card(
@@ -570,34 +581,36 @@ private fun ConnectionHeroCard(
                     Text("Connect Device", fontWeight = FontWeight.SemiBold)
                 }
 
-                Button(
-                    onClick = onToggleDemo,
-                    shape = CircleShape,
-                    colors = if (state.isSimulatorMode) {
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaxxlionAmber.copy(alpha = 0.18f),
-                            contentColor = MaxxlionAmber
+                if (technicianMode || state.isSimulatorMode) {
+                    Button(
+                        onClick = onToggleDemo,
+                        shape = CircleShape,
+                        colors = if (state.isSimulatorMode) {
+                            ButtonDefaults.buttonColors(
+                                containerColor = MaxxlionAmber.copy(alpha = 0.18f),
+                                contentColor = MaxxlionAmber
+                            )
+                        } else {
+                            ButtonDefaults.buttonColors(
+                                containerColor = MaxxlionAmber,
+                                contentColor = MaxxlionSlate950
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (state.isSimulatorMode) MaxxlionIcons.Pause else MaxxlionIcons.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
                         )
-                    } else {
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaxxlionAmber,
-                            contentColor = MaxxlionSlate950
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (state.isSimulatorMode) "Exit Demo" else "Try Live Demo",
+                            fontWeight = FontWeight.Bold
                         )
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                ) {
-                    Icon(
-                        imageVector = if (state.isSimulatorMode) MaxxlionIcons.Pause else MaxxlionIcons.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = if (state.isSimulatorMode) "Exit Demo" else "Try Live Demo",
-                        fontWeight = FontWeight.Bold
-                    )
+                    }
                 }
             }
         }
@@ -842,6 +855,8 @@ private fun BatteryReserveSettingsCard(
     lowSocSlider: Float,
     onSliderChange: (Float) -> Unit,
     onSetLowSoc: (Int) -> Unit,
+    onSetChannel: (Char) -> Unit,
+    technicianMode: Boolean,
     showTechTools: Boolean,
     onToggleTechTools: () -> Unit,
     onReadVersion: () -> Unit,
@@ -1030,15 +1045,40 @@ private fun BatteryReserveSettingsCard(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Front [0..10]: ${ver.frontVersion.ifEmpty { "-" }}  |  Rear [10..20]: ${ver.rearVersion.ifEmpty { "-" }}",
+                                    text = "Front [0..10): ${ver.frontVersion.ifEmpty { "-" }}  |  Rear [10..20): ${ver.rearVersion.ifEmpty { "-" }}",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = FontFamily.Monospace
                                 )
                                 Text(
-                                    text = "Checksums [20..40]: ${ver.checksums.ifEmpty { "-" }}",
+                                    text = "Checksums: ${ver.checksums.ifEmpty { "None (20-byte response)" }}",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = FontFamily.Monospace
                                 )
+                            }
+                        }
+                    }
+
+                    if (technicianMode) {
+                        Text(
+                            text = "Controller Channel (POST /channel_set)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf('0', '1', '2', '3').forEach { ch ->
+                                OutlinedButton(
+                                    onClick = { onSetChannel(ch) },
+                                    enabled = !state.isActionBusy,
+                                    shape = CircleShape,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 44.dp)
+                                ) {
+                                    Text("Ch $ch")
+                                }
                             }
                         }
                     }

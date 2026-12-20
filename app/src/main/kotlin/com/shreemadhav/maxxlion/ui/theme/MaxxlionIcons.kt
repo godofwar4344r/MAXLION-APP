@@ -267,6 +267,20 @@ object MaxxlionIcons {
         }
     }
 
+    val Person: ImageVector by lazy {
+        icon("Person") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(12f, 12f); curveTo(14.21f, 12f, 16f, 10.21f, 16f, 8f)
+                reflectiveCurveTo(14.21f, 4f, 12f, 4f)
+                reflectiveCurveTo(8f, 5.79f, 8f, 8f)
+                reflectiveCurveTo(9.79f, 12f, 12f, 12f); close()
+                moveTo(12f, 14f); curveTo(9.33f, 14f, 4f, 15.34f, 4f, 18f)
+                lineTo(4f, 20f); lineTo(20f, 20f); lineTo(20f, 18f)
+                curveTo(20f, 15.34f, 14.67f, 14f, 12f, 14f); close()
+            }
+        }
+    }
+
     private inline fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
         ImageVector.Builder(
             name = name,
