@@ -126,7 +126,7 @@ fun InverterScreen(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Obsidian Dark Hero: ONLY Battery Percent Gauge + Backup Estimate Pill
+        // Obsidian Dark Hero: ONLY Liquid Energy Orb Battery Gauge
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -139,50 +139,8 @@ fun InverterScreen(
                 socPercent = socVal,
                 currentAmps = telemetry?.iBatAmps,
                 isConnected = isLive,
-                size = 274.dp
+                size = 278.dp
             )
-
-            Spacer(Modifier.height(12.dp))
-
-            Surface(
-                shape = CircleShape,
-                color = MaxxlionObsidianCard,
-                border = BorderStroke(1.dp, MaxxlionObsidianRule)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.5.dp)
-                            .clip(CircleShape)
-                            .background(if (isLive) MaxxlionEmerald else Color(0xFF6B7280))
-                    )
-                    Text(
-                        text = buildAnnotatedString {
-                            if (backupLabel != null) {
-                                withStyle(
-                                    SpanStyle(
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFFFCFDFF)
-                                    )
-                                ) { append("Est. $backupLabel ") }
-                                withStyle(SpanStyle(color = Color.White.copy(alpha = 0.72f))) {
-                                    append("backup remaining")
-                                }
-                            } else {
-                                withStyle(SpanStyle(color = Color.White.copy(alpha = 0.7f))) {
-                                    append("Waiting for inverter Wi-Fi")
-                                }
-                            }
-                        },
-                        fontFamily = PlusJakartaSansFontFamily,
-                        fontSize = 12.5.sp
-                    )
-                }
-            }
         }
 
         // Pure White Rising Curtain Sheet: ONLY "Power at a glance" + the 4 boxes
@@ -194,40 +152,15 @@ fun InverterScreen(
                     .padding(top = 26.dp, bottom = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Power at a glance",
-                        fontFamily = SpaceGroteskFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                        letterSpacing = (-0.4).sp,
-                        color = MaxxlionObsidian
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = MaxxlionIcons.Pin,
-                            contentDescription = null,
-                            tint = MaxxlionLightMuted,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "$shortCity · Home",
-                            fontFamily = PlusJakartaSansFontFamily,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp,
-                            color = MaxxlionLightMuted
-                        )
-                    }
-                }
+                Text(
+                    text = "Power at a glance",
+                    fontFamily = SpaceGroteskFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    letterSpacing = (-0.4).sp,
+                    color = MaxxlionObsidian,
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                )
 
                 // 2x2 Grid — Strictly the 4 boxes
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

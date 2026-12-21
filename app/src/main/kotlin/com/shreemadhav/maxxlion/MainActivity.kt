@@ -204,30 +204,20 @@ fun MaxxlionAppShell(
                     ) {
                         MaxxlionBrandLockup(large = false)
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Surface(
+                            onClick = { showSettingsSheet = true },
+                            shape = CircleShape,
+                            color = MaxxlionObsidianCard,
+                            border = BorderStroke(1.dp, MaxxlionObsidianRule),
+                            modifier = Modifier.size(34.dp)
                         ) {
-                            MaxxlionStatusPill(
-                                label = pillLabel,
-                                dotColor = pillColor,
-                                onClick = { showSettingsSheet = true }
-                            )
-                            Surface(
-                                onClick = { showSettingsSheet = true },
-                                shape = CircleShape,
-                                color = MaxxlionObsidianCard,
-                                border = BorderStroke(1.dp, MaxxlionObsidianRule),
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = MaxxlionIcons.Settings,
-                                        contentDescription = "Unit Settings",
-                                        tint = Color(0xFFD7DDE4),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = MaxxlionIcons.Settings,
+                                    contentDescription = "Unit Settings",
+                                    tint = Color(0xFFD7DDE4),
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
