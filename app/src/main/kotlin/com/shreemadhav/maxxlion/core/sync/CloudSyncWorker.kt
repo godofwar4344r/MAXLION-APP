@@ -71,13 +71,15 @@ object AppSettingsStore {
     private const val KEY_OWNER_PHONE = "owner_phone"
     private const val KEY_OWNER_EMAIL = "owner_email"
     private const val KEY_PASSWORD_HASH = "account_password_hash"
+    private const val KEY_AUTH_TOKEN = "auth_jwt_token"
     private const val KEY_IS_SIGNED_IN = "is_signed_in"
     private const val KEY_PAIRED_UNIT_ID = "paired_unit_id"
+    private const val KEY_DEVICE_CONNECTED_STEP = "device_connect_done"
     private const val KEY_TECH_MODE = "technician_mode"
     private const val KEY_REGISTERED_DEVICES = "registered_devices"
 
     const val DEFAULT_INVERTER_URL = "http://192.168.4.1:8080"
-    const val DEFAULT_CLOUD_URL = "https://api.maxxlion.in"
+    const val DEFAULT_CLOUD_URL = "https://maxxlion-api.maxxlion-power.workers.dev"
     const val DEFAULT_CITY = "Haldwani, Uttarakhand"
     const val DEFAULT_SSID_PREFIX = "PAB500W3V2M_"
 
@@ -145,6 +147,26 @@ object AppSettingsStore {
 
     fun setSignedIn(context: Context, signedIn: Boolean) {
         prefs(context).edit().putBoolean(KEY_IS_SIGNED_IN, signedIn).apply()
+    }
+
+    fun getAuthToken(context: Context): String =
+        prefs(context).getString(KEY_AUTH_TOKEN, "") ?: ""
+
+    fun setAuthToken(context: Context, token: String) {
+        prefs(context).edit().putString(KEY_AUTH_TOKEN, token).apply()
+    }
+
+    fun isDeviceStepDone(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DEVICE_CONNECTED_STEP, false)
+
+    fun setDeviceStepDone(context: Context, done: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DEVICE_CONNECTED_STEP, done).apply()
+    }
+
+    fun replaceRegisteredDevices(context: Context, devices: List<String>): List<String> {
+        val clean = devices.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        prefs(context).edit().putString(KEY_REGISTERED_DEVICES, clean.joinToString("|")).apply()
+        return clean
     }
 
     fun getPairedUnitId(context: Context): String =

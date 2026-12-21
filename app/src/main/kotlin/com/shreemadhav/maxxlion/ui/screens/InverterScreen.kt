@@ -139,10 +139,10 @@ fun InverterScreen(
                 socPercent = socVal,
                 currentAmps = telemetry?.iBatAmps,
                 isConnected = isLive,
-                size = 250.dp
+                size = 274.dp
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             Surface(
                 shape = CircleShape,
@@ -168,9 +168,9 @@ fun InverterScreen(
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color(0xFFFCFDFF)
                                     )
-                                ) { append("Est. $backupLabel") }
+                                ) { append("Est. $backupLabel ") }
                                 withStyle(SpanStyle(color = Color.White.copy(alpha = 0.72f))) {
-                                    append(" backup remaining")
+                                    append("backup remaining")
                                 }
                             } else {
                                 withStyle(SpanStyle(color = Color.White.copy(alpha = 0.7f))) {
@@ -238,9 +238,9 @@ fun InverterScreen(
                         V3PowerStatCard(
                             icon = MaxxlionIcons.Solar,
                             title = "Solar Input",
-                            value = if (isLive) "%.0f W".format(telemetry!!.ppvWatts) else "—",
+                            value = if (isLive) "%.0f W".format(telemetry.ppvWatts) else "—",
                             subtitle = if (isLive) {
-                                val pvState = if (telemetry!!.ppvWatts > 5.0) "MPPT Active" else "Standby"
+                                val pvState = if (telemetry.ppvWatts > 5.0) "MPPT Active" else "Standby"
                                 "$pvState · %.1f V".format(telemetry.vpvVolts)
                             } else "Not connected",
                             modifier = Modifier.weight(1f)
@@ -248,7 +248,7 @@ fun InverterScreen(
                         V3PowerStatCard(
                             icon = MaxxlionIcons.HomeBolt,
                             title = "Home Load",
-                            value = if (isLive) "%.0f W".format(telemetry!!.powerWatts) else "—",
+                            value = if (isLive) "%.0f W".format(telemetry.powerWatts) else "—",
                             subtitle = if (isLive) {
                                 "%.0f%% capacity · Pure Sine".format(telemetry.loadPercent.coerceIn(0.0, 100.0))
                             } else "Not connected",
@@ -262,7 +262,7 @@ fun InverterScreen(
                         V3PowerStatCard(
                             icon = MaxxlionIcons.Plug,
                             title = "Grid Supply",
-                            value = if (isLive) "%.0f V".format(telemetry!!.gridVacVolts) else "—",
+                            value = if (isLive) "%.0f V".format(telemetry.gridVacVolts) else "—",
                             subtitle = if (isLive) {
                                 val gState = if (telemetry.dcState.isBypass) "Active" else "Standby"
                                 "$gState · %.1f Hz".format(telemetry.fOutHz)
@@ -274,10 +274,10 @@ fun InverterScreen(
                             title = "Battery Health",
                             value = when {
                                 !isLive -> "—"
-                                telemetry!!.hasFault -> "Check"
+                                telemetry.hasFault -> "Check"
                                 else -> "Optimal"
                             },
-                            valueColor = if (isLive && telemetry!!.hasFault) MaxxlionFlame else MaxxlionObsidian,
+                            valueColor = if (isLive && telemetry.hasFault) MaxxlionFlame else MaxxlionObsidian,
                             subtitle = if (isLive) {
                                 val tempStr = displayTemp?.let { "$it °C" } ?: "Normal"
                                 "LiFePO4 · $tempStr"

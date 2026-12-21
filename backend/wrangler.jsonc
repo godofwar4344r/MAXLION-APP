@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "maxxlion-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-21",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "maxxlion-db",
+      "database_id": "f2d80f79-ae52-4b92-a608-8c94fa83d95e"
+    }
+  ]
+}

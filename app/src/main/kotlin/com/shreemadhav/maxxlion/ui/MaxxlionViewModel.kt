@@ -73,6 +73,8 @@ data class AccountUiState(
     val registeredDevices: List<String> = emptyList(),
     val pairedUnitId: String = "",
     val isSignedIn: Boolean = false,
+    val isDeviceStepDone: Boolean = false,
+    val isAuthBusy: Boolean = false,
     val authError: String? = null,
     val statusBanner: String? = null
 )
@@ -118,7 +120,8 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
             technicianMode = AppSettingsStore.isTechnicianMode(app),
             registeredDevices = AppSettingsStore.getRegisteredDevices(app),
             pairedUnitId = AppSettingsStore.getPairedUnitId(app),
-            isSignedIn = AppSettingsStore.isSignedIn(app)
+            isSignedIn = AppSettingsStore.isSignedIn(app),
+            isDeviceStepDone = AppSettingsStore.isDeviceStepDone(app)
         )
     )
     val accountState: StateFlow<AccountUiState> = _accountState.asStateFlow()
@@ -529,65 +532,147 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
     fun disconnectBle() = bleManager.disconnect()
     fun startBleSimulator(protocol: BmsProtocolType) = bleManager.startSimulatedBattery(protocol)
 
-    // Account & Auth Controls (local until backend + OTP phase)
+    // Cloudflare Worker Auth Controls (OTP deferred as requested)
     fun signIn(identifier: String, password: String) {
         val cleanId = identifier.trim()
         if (cleanId.isEmpty() || password.isEmpty()) {
             _accountState.update { it.copy(authError = "Enter your phone/email and password.") }
             return
         }
-        val savedHash = AppSettingsStore.getPasswordHash(app)
-        val savedPhone = AppSettingsStore.getOwnerPhone(app)
-        val savedEmail = AppSettingsStore.getOwnerEmail(app)
-        if (savedHash.isEmpty()) {
-            _accountState.update {
-                it.copy(authError = "No account found on this device. Tap Scan & Connect to set up.")
+        viewModelScope.launch {
+            _accountState.update { it.copy(isAuthBusy = true, authError = null) }
+            val cloudUrl = _cloudState.value.cloudBaseUrl
+            val res = cloudClient.login(cloudUrl, cleanId, password)
+            res.onSuccess { auth ->
+                applyAuthResponse(auth)
+            }.onFailure { err ->
+                _accountState.update {
+                    it.copy(
+                        isAuthBusy = false,
+                        authError = err.message ?: "Sign in failed. Check internet and credentials."
+                    )
+                }
             }
-            return
         }
-        val idMatches = cleanId.equals(savedEmail, ignoreCase = true) ||
-            cleanId.filter { it.isDigit() }.let { digits ->
-                digits.isNotEmpty() && savedPhone.filter { it.isDigit() }.endsWith(digits.takeLast(10))
-            }
-        val passMatches = AppSettingsStore.hashPassword(password) == savedHash
-        if (!idMatches || !passMatches) {
-            _accountState.update { it.copy(authError = "Invalid phone/email or password.") }
-            return
-        }
-        AppSettingsStore.setSignedIn(app, true)
-        _accountState.update { it.copy(isSignedIn = true, authError = null) }
     }
 
-    fun completeQrAccountSetup(unitId: String, mobile: String, email: String, password: String) {
-        val cleanUnit = unitId.trim()
-        val cleanMobile = mobile.trim()
-        val cleanEmail = email.trim()
-        AppSettingsStore.setOwnerPhone(app, cleanMobile)
-        AppSettingsStore.setOwnerEmail(app, cleanEmail)
-        AppSettingsStore.setPasswordHash(app, AppSettingsStore.hashPassword(password))
-        AppSettingsStore.setPairedUnitId(app, cleanUnit)
+    fun signUp(phone: String, email: String, password: String) {
+        viewModelScope.launch {
+            _accountState.update { it.copy(isAuthBusy = true, authError = null) }
+            val cloudUrl = _cloudState.value.cloudBaseUrl
+            val city = _cloudState.value.gpsCity
+            val res = cloudClient.signup(
+                baseUrl = cloudUrl,
+                phone = phone.trim(),
+                email = email.trim(),
+                password = password,
+                city = city
+            )
+            res.onSuccess { auth ->
+                applyAuthResponse(auth)
+            }.onFailure { err ->
+                _accountState.update {
+                    it.copy(
+                        isAuthBusy = false,
+                        authError = err.message ?: "Sign up failed. Check internet connection."
+                    )
+                }
+            }
+        }
+    }
+
+    private fun applyAuthResponse(auth: com.shreemadhav.maxxlion.core.sync.AuthResponseDto) {
+        AppSettingsStore.setAuthToken(app, auth.token)
+        AppSettingsStore.setOwnerName(app, auth.user.ownerName)
+        AppSettingsStore.setOwnerPhone(app, auth.user.phone)
+        AppSettingsStore.setOwnerEmail(app, auth.user.email)
+        AppSettingsStore.setCity(app, auth.user.city)
         AppSettingsStore.setSignedIn(app, true)
-        val updatedDevices = AppSettingsStore.addRegisteredDevice(app, cleanUnit)
+        val devices = AppSettingsStore.replaceRegisteredDevices(app, auth.deviceSerials)
+        val hasDevice = devices.isNotEmpty()
+        AppSettingsStore.setDeviceStepDone(app, hasDevice)
+        if (hasDevice) {
+            AppSettingsStore.setPairedUnitId(app, devices.first())
+        }
         _accountState.update {
             it.copy(
-                ownerPhone = cleanMobile,
-                ownerEmail = cleanEmail,
-                pairedUnitId = cleanUnit,
-                registeredDevices = updatedDevices,
+                ownerName = auth.user.ownerName,
+                ownerPhone = auth.user.phone,
+                ownerEmail = auth.user.email,
+                city = auth.user.city,
+                registeredDevices = devices,
+                pairedUnitId = devices.firstOrNull().orEmpty(),
                 isSignedIn = true,
-                authError = null,
-                statusBanner = "Account linked to $cleanUnit"
+                isDeviceStepDone = hasDevice,
+                isAuthBusy = false,
+                authError = null
             )
         }
-        // If no live physical inverter is connected yet, start demo telemetry seamlessly so the owner can inspect the app
-        if (!_inverterState.value.isConnected && !_inverterState.value.isSimulatorMode) {
+        _cloudState.update { it.copy(gpsCity = auth.user.city) }
+        if (hasDevice && !_inverterState.value.isConnected && !_inverterState.value.isSimulatorMode) {
             toggleSimulatorMode(true)
         }
     }
 
+    fun pairDeviceFromScanOrManual(unitId: String) {
+        val cleanUnit = unitId.trim()
+        if (cleanUnit.length < 4) {
+            _accountState.update { it.copy(authError = "Enter a valid unit ID.") }
+            return
+        }
+        viewModelScope.launch {
+            _accountState.update { it.copy(isAuthBusy = true, authError = null) }
+            val token = AppSettingsStore.getAuthToken(app)
+            val cloudUrl = _cloudState.value.cloudBaseUrl
+            val updatedDevices = if (token.isNotBlank()) {
+                cloudClient.pairDevice(cloudUrl, token, cleanUnit).getOrElse { err ->
+                    _accountState.update { it.copy(authError = err.message) }
+                    AppSettingsStore.addRegisteredDevice(app, cleanUnit)
+                }
+            } else {
+                AppSettingsStore.addRegisteredDevice(app, cleanUnit)
+            }
+            AppSettingsStore.replaceRegisteredDevices(app, updatedDevices)
+            AppSettingsStore.setPairedUnitId(app, cleanUnit)
+            AppSettingsStore.setDeviceStepDone(app, true)
+            _accountState.update {
+                it.copy(
+                    pairedUnitId = cleanUnit,
+                    registeredDevices = updatedDevices,
+                    isDeviceStepDone = true,
+                    isAuthBusy = false,
+                    statusBanner = "Linked unit $cleanUnit"
+                )
+            }
+            if (!_inverterState.value.isConnected && !_inverterState.value.isSimulatorMode) {
+                toggleSimulatorMode(true)
+            }
+        }
+    }
+
+    fun completeWifiConnectStep() {
+        connectToSoftAp("PAB500W3V2M_")
+        AppSettingsStore.setDeviceStepDone(app, true)
+        _accountState.update { it.copy(isDeviceStepDone = true, isAuthBusy = false, authError = null) }
+    }
+
+    fun completeQrAccountSetup(unitId: String, mobile: String, email: String, password: String) {
+        signUp(mobile, email, password)
+        pairDeviceFromScanOrManual(unitId)
+    }
+
     fun signOut() {
         AppSettingsStore.setSignedIn(app, false)
-        _accountState.update { it.copy(isSignedIn = false, authError = null) }
+        AppSettingsStore.setAuthToken(app, "")
+        AppSettingsStore.setDeviceStepDone(app, false)
+        _accountState.update {
+            it.copy(
+                isSignedIn = false,
+                isDeviceStepDone = false,
+                isAuthBusy = false,
+                authError = null
+            )
+        }
     }
 
     fun clearAuthError() {
@@ -607,6 +692,12 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
             )
         }
         _cloudState.update { it.copy(gpsCity = city.trim()) }
+        val token = AppSettingsStore.getAuthToken(app)
+        if (token.isNotBlank()) {
+            viewModelScope.launch {
+                cloudClient.updateProfile(_cloudState.value.cloudBaseUrl, token, name.trim(), city.trim())
+            }
+        }
     }
 
     fun toggleTechnicianMode(enabled: Boolean) {

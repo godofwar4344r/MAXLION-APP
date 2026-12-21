@@ -58,7 +58,6 @@ import com.shreemadhav.maxxlion.ui.screens.AccountScreen
 import com.shreemadhav.maxxlion.ui.screens.BatteryScreen
 import com.shreemadhav.maxxlion.ui.screens.InverterScreen
 import com.shreemadhav.maxxlion.ui.screens.LoginScreen
-import com.shreemadhav.maxxlion.ui.screens.QrAccountSetupScreen
 import com.shreemadhav.maxxlion.ui.screens.QrScanScreen
 import com.shreemadhav.maxxlion.ui.screens.RawInspectorScreen
 import com.shreemadhav.maxxlion.ui.theme.MAXXLIONSmartPowerTheme
@@ -79,12 +78,6 @@ enum class MaxxlionTab(val label: String, val icon: ImageVector) {
     ACCOUNT("Account", MaxxlionIcons.Person)
 }
 
-private enum class AuthRoute {
-    LOGIN,
-    QR_SCAN,
-    QR_SETUP
-}
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,45 +96,37 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Exact 5-page flow requested:
+ *   1. Login / Sign Up (Cloudflare Worker + D1)
+ *   2. Connect (Real CameraX QR Scan OR Wi-Fi)
+ *   3. Home (Animated Liquid Energy Orb + 4 cards)
+ *   4. Battery (JBD / Daly BLE)
+ *   5. Account (Profile + Linked D1 Units + Cloud Sync)
+ */
 @Composable
 fun MaxxlionRoot(vm: MaxxlionViewModel = viewModel()) {
     val accountState by vm.accountState.collectAsStateWithLifecycle()
-    var authRoute by rememberSaveable { mutableStateOf(AuthRoute.LOGIN) }
-    var scannedUnitId by rememberSaveable { mutableStateOf("ML-260519") }
 
-    if (!accountState.isSignedIn) {
-        when (authRoute) {
-            AuthRoute.LOGIN -> LoginScreen(
-                errorMessage = accountState.authError,
-                onSignIn = { id, pwd -> vm.signIn(id, pwd) },
-                onScanAndConnect = {
-                    vm.clearAuthError()
-                    authRoute = AuthRoute.QR_SCAN
-                },
-                onClearError = vm::clearAuthError
-            )
-            AuthRoute.QR_SCAN -> QrScanScreen(
-                onQrVerified = { unitId ->
-                    scannedUnitId = unitId
-                    authRoute = AuthRoute.QR_SETUP
-                },
-                onBack = { authRoute = AuthRoute.LOGIN }
-            )
-            AuthRoute.QR_SETUP -> QrAccountSetupScreen(
-                deviceId = scannedUnitId,
-                onSaveAndContinue = { mobile, email, password ->
-                    vm.completeQrAccountSetup(scannedUnitId, mobile, email, password)
-                },
-                onBack = { authRoute = AuthRoute.QR_SCAN }
-            )
-        }
-    } else {
-        MaxxlionAppShell(
+    when {
+        !accountState.isSignedIn -> LoginScreen(
+            isBusy = accountState.isAuthBusy,
+            errorMessage = accountState.authError,
+            onSignIn = vm::signIn,
+            onSignUp = vm::signUp,
+            onClearError = vm::clearAuthError
+        )
+        !accountState.isDeviceStepDone -> QrScanScreen(
+            isBusy = accountState.isAuthBusy,
+            errorMessage = accountState.authError,
+            onUnitPaired = vm::pairDeviceFromScanOrManual,
+            onConnectWifi = vm::completeWifiConnectStep,
+            onOpenWifiSettings = vm::openWifiSettings,
+            onSignOut = vm::signOut
+        )
+        else -> MaxxlionAppShell(
             vm = vm,
-            onSignedOut = {
-                authRoute = AuthRoute.LOGIN
-                vm.signOut()
-            }
+            onSignedOut = vm::signOut
         )
     }
 }
