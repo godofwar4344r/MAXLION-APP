@@ -52,6 +52,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.shreemadhav.maxxlion.ui.MaxxlionViewModel
+import com.shreemadhav.maxxlion.ui.components.EmailOtpDialog
+import com.shreemadhav.maxxlion.ui.components.InAppUpdateDialog
 import com.shreemadhav.maxxlion.ui.components.MaxxlionBrandLockup
 import com.shreemadhav.maxxlion.ui.components.MaxxlionStatusPill
 import com.shreemadhav.maxxlion.ui.screens.AccountScreen
@@ -107,6 +109,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MaxxlionRoot(vm: MaxxlionViewModel = viewModel()) {
     val accountState by vm.accountState.collectAsStateWithLifecycle()
+    val updateState by vm.updateState.collectAsStateWithLifecycle()
 
     when {
         !accountState.isSignedIn -> LoginScreen(
@@ -129,6 +132,33 @@ fun MaxxlionRoot(vm: MaxxlionViewModel = viewModel()) {
             onSignedOut = vm::signOut
         )
     }
+
+    val release = updateState.availableRelease
+    if (updateState.showDialog && release != null) {
+        InAppUpdateDialog(
+            release = release,
+            installed = updateState.installedVersion,
+            isDownloading = updateState.isDownloading,
+            progress = updateState.downloadProgress,
+            error = updateState.error,
+            onUpdateNow = vm::downloadAndInstallUpdate,
+            onDismiss = vm::dismissUpdateDialog
+        )
+    }
+
+    if (accountState.showOtpDialog) {
+        EmailOtpDialog(
+            email = accountState.ownerEmail,
+            isBusy = accountState.isOtpBusy,
+            otpSent = accountState.otpSent,
+            deliveryMode = accountState.otpDeliveryMode,
+            testOtp = accountState.otpTestCode,
+            error = accountState.otpError,
+            onSendOtp = vm::sendEmailVerificationOtp,
+            onVerifyOtp = vm::verifyEmailOtpCode,
+            onDismiss = vm::dismissOtpDialog
+        )
+    }
 }
 
 @Composable
@@ -149,6 +179,7 @@ fun MaxxlionAppShell(
     val batteryTelemetry by vm.batteryTelemetry.collectAsStateWithLifecycle()
     val cloudState by vm.cloudState.collectAsStateWithLifecycle()
     val accountState by vm.accountState.collectAsStateWithLifecycle()
+    val updateState by vm.updateState.collectAsStateWithLifecycle()
 
     val requiredPermissions = buildList {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -340,7 +371,10 @@ fun MaxxlionAppShell(
                         accountState = accountState,
                         inverterState = inverterState,
                         cloudState = cloudState,
+                        updateState = updateState,
                         onSaveProfile = vm::saveAccountProfile,
+                        onOpenVerifyEmail = vm::openEmailOtpDialog,
+                        onCheckUpdates = { vm.checkForUpdates(silent = false) },
                         onToggleTechnicianMode = vm::toggleTechnicianMode,
                         onRegisterSerial = vm::registerSerialManually,
                         onSyncNow = vm::syncNow,

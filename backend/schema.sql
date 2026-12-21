@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_salt TEXT NOT NULL,
   owner_name TEXT NOT NULL DEFAULT '',
   city TEXT NOT NULL DEFAULT 'Haldwani, Uttarakhand',
+  email_verified INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -19,6 +20,27 @@ CREATE TABLE IF NOT EXISTS devices (
   fw_front TEXT,
   fw_rear TEXT,
   paired_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS otp_codes (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  used INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_otp_email_created ON otp_codes(email, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS app_releases (
+  version_code INTEGER PRIMARY KEY,
+  version_name TEXT NOT NULL,
+  apk_url TEXT NOT NULL,
+  changelog TEXT NOT NULL DEFAULT '',
+  sha256 TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS telemetry_snapshots (

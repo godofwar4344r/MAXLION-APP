@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,13 +41,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shreemadhav.maxxlion.ui.AccountUiState
+import com.shreemadhav.maxxlion.ui.AppUpdateUiState
 import com.shreemadhav.maxxlion.ui.CloudSyncUiState
 import com.shreemadhav.maxxlion.ui.InverterUiState
 import com.shreemadhav.maxxlion.ui.components.MaxxlionCurtainSheet
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionEmerald
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionEmeraldSoft
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionFlame
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionIcons
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionLightBorder
@@ -55,6 +59,7 @@ import com.shreemadhav.maxxlion.ui.theme.MaxxlionLightMuted
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionLightRule
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionLightSub
 import com.shreemadhav.maxxlion.ui.theme.MaxxlionObsidian
+import com.shreemadhav.maxxlion.ui.theme.MaxxlionRedSoft
 import com.shreemadhav.maxxlion.ui.theme.PlusJakartaSansFontFamily
 import com.shreemadhav.maxxlion.ui.theme.SpaceGroteskFontFamily
 
@@ -63,7 +68,10 @@ fun AccountScreen(
     accountState: AccountUiState,
     inverterState: InverterUiState,
     cloudState: CloudSyncUiState,
+    updateState: AppUpdateUiState,
     onSaveProfile: (name: String, phone: String, city: String) -> Unit,
+    onOpenVerifyEmail: () -> Unit,
+    onCheckUpdates: () -> Unit,
     onToggleTechnicianMode: (Boolean) -> Unit,
     onRegisterSerial: (String) -> Unit,
     onSyncNow: () -> Unit,
@@ -213,6 +221,79 @@ fun AccountScreen(
                             colors = lightFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
+                        if (accountState.ownerEmail.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, MaxxlionLightRule),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Email Address",
+                                            fontSize = 10.5.sp,
+                                            color = MaxxlionLightMuted
+                                        )
+                                        Text(
+                                            text = accountState.ownerEmail,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaxxlionObsidian,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (accountState.emailVerified) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaxxlionEmeraldSoft
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = MaxxlionIcons.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = Color(0xFF15803D),
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Text(
+                                                    text = "Verified",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF15803D)
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Button(
+                                            onClick = onOpenVerifyEmail,
+                                            shape = CircleShape,
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaxxlionFlame,
+                                                contentColor = Color.White
+                                            ),
+                                            modifier = Modifier.heightIn(min = 34.dp)
+                                        ) {
+                                            Text(
+                                                text = "Verify Email",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Button(
                             onClick = { onSaveProfile(draftName, draftPhone, draftCity) },
                             shape = CircleShape,
@@ -406,6 +487,86 @@ fun AccountScreen(
                     }
                 }
 
+                // App Updates Card (Cloudflare In-App Updater)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaxxlionLightCard,
+                    border = BorderStroke(1.dp, MaxxlionLightRule),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "App Updates",
+                                    fontFamily = SpaceGroteskFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = MaxxlionObsidian
+                                )
+                                Text(
+                                    text = "Version ${updateState.installedVersion.versionName} (build ${updateState.installedVersion.versionCode})",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp,
+                                    color = MaxxlionLightMuted
+                                )
+                            }
+                            if (updateState.availableRelease != null) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaxxlionRedSoft
+                                ) {
+                                    Text(
+                                        text = "v${updateState.availableRelease.versionName} ready",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaxxlionFlame,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                        updateState.statusMessage?.takeIf { it.isNotBlank() }?.let { msg ->
+                            Text(
+                                text = msg,
+                                fontSize = 11.5.sp,
+                                color = MaxxlionLightSub
+                            )
+                        }
+                        updateState.error?.takeIf { it.isNotBlank() }?.let { err ->
+                            Text(
+                                text = err,
+                                fontSize = 11.5.sp,
+                                color = MaxxlionFlame
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onCheckUpdates,
+                            enabled = !updateState.isChecking && !updateState.isDownloading,
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, MaxxlionLightBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaxxlionObsidian),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 46.dp)
+                        ) {
+                            Icon(MaxxlionIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (updateState.isChecking) "Checking…" else "Check for Updates",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
                 // Sign Out + Legal Footer
                 OutlinedButton(
                     onClick = onSignOut,
@@ -431,7 +592,7 @@ fun AccountScreen(
                         color = MaxxlionObsidian
                     )
                     Text(
-                        text = "Haldwani, Uttarakhand · v1.0.0",
+                        text = "Haldwani, Uttarakhand · v${updateState.installedVersion.versionName}",
                         fontSize = 11.sp,
                         color = MaxxlionLightSub
                     )

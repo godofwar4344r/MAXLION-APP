@@ -15,8 +15,11 @@ import com.shreemadhav.maxxlion.core.model.QueuedTelemetryRecord
 import com.shreemadhav.maxxlion.core.model.SyncQueueSummary
 import com.shreemadhav.maxxlion.core.network.InverterSimulator
 import com.shreemadhav.maxxlion.core.network.WifiRouteState
+import com.shreemadhav.maxxlion.core.sync.AppReleaseInfo
 import com.shreemadhav.maxxlion.core.sync.AppSettingsStore
+import com.shreemadhav.maxxlion.core.sync.AppUpdateManager
 import com.shreemadhav.maxxlion.core.sync.CloudSyncWorker
+import com.shreemadhav.maxxlion.core.sync.InstalledAppVersion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -64,10 +67,22 @@ data class CloudSyncUiState(
     val lastSyncMessage: String? = null
 )
 
+data class AppUpdateUiState(
+    val installedVersion: InstalledAppVersion = InstalledAppVersion(2, "1.1.0"),
+    val availableRelease: AppReleaseInfo? = null,
+    val showDialog: Boolean = false,
+    val isChecking: Boolean = false,
+    val isDownloading: Boolean = false,
+    val downloadProgress: Float = 0f,
+    val statusMessage: String? = null,
+    val error: String? = null
+)
+
 data class AccountUiState(
     val ownerName: String = "",
     val ownerPhone: String = "",
     val ownerEmail: String = "",
+    val emailVerified: Boolean = false,
     val city: String = AppSettingsStore.DEFAULT_CITY,
     val technicianMode: Boolean = true,
     val registeredDevices: List<String> = emptyList(),
@@ -76,7 +91,13 @@ data class AccountUiState(
     val isDeviceStepDone: Boolean = false,
     val isAuthBusy: Boolean = false,
     val authError: String? = null,
-    val statusBanner: String? = null
+    val statusBanner: String? = null,
+    val showOtpDialog: Boolean = false,
+    val isOtpBusy: Boolean = false,
+    val otpSent: Boolean = false,
+    val otpDeliveryMode: String? = null,
+    val otpTestCode: String? = null,
+    val otpError: String? = null
 )
 
 class MaxxlionViewModel(application: Application) : AndroidViewModel(application) {
@@ -116,6 +137,7 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
             ownerName = AppSettingsStore.getOwnerName(app),
             ownerPhone = AppSettingsStore.getOwnerPhone(app),
             ownerEmail = AppSettingsStore.getOwnerEmail(app),
+            emailVerified = AppSettingsStore.isEmailVerified(app),
             city = AppSettingsStore.getCity(app),
             technicianMode = AppSettingsStore.isTechnicianMode(app),
             registeredDevices = AppSettingsStore.getRegisteredDevices(app),
@@ -126,6 +148,13 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
     )
     val accountState: StateFlow<AccountUiState> = _accountState.asStateFlow()
 
+    private val _updateState = MutableStateFlow(
+        AppUpdateUiState(
+            installedVersion = AppUpdateManager.getInstalledVersion(app)
+        )
+    )
+    val updateState: StateFlow<AppUpdateUiState> = _updateState.asStateFlow()
+
     private var pollingJob: Job? = null
     private var lastLoggedFaultSignature: String? = null
     private var lastAutoSnapshotMs: Long = 0L
@@ -133,6 +162,7 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
     init {
         startInverterPollingLoop()
         refreshCloudQueueState()
+        checkForUpdates(silent = true)
     }
 
     private fun startInverterPollingLoop() {
@@ -586,6 +616,7 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
         AppSettingsStore.setOwnerName(app, auth.user.ownerName)
         AppSettingsStore.setOwnerPhone(app, auth.user.phone)
         AppSettingsStore.setOwnerEmail(app, auth.user.email)
+        AppSettingsStore.setEmailVerified(app, auth.user.emailVerified)
         AppSettingsStore.setCity(app, auth.user.city)
         AppSettingsStore.setSignedIn(app, true)
         val devices = AppSettingsStore.replaceRegisteredDevices(app, auth.deviceSerials)
@@ -599,13 +630,19 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
                 ownerName = auth.user.ownerName,
                 ownerPhone = auth.user.phone,
                 ownerEmail = auth.user.email,
+                emailVerified = auth.user.emailVerified,
                 city = auth.user.city,
                 registeredDevices = devices,
                 pairedUnitId = devices.firstOrNull().orEmpty(),
                 isSignedIn = true,
                 isDeviceStepDone = hasDevice,
                 isAuthBusy = false,
-                authError = null
+                authError = null,
+                showOtpDialog = false,
+                otpSent = false,
+                otpDeliveryMode = null,
+                otpTestCode = null,
+                otpError = null
             )
         }
         _cloudState.update { it.copy(gpsCity = auth.user.city) }
@@ -664,14 +701,200 @@ class MaxxlionViewModel(application: Application) : AndroidViewModel(application
     fun signOut() {
         AppSettingsStore.setSignedIn(app, false)
         AppSettingsStore.setAuthToken(app, "")
+        AppSettingsStore.setEmailVerified(app, false)
         AppSettingsStore.setDeviceStepDone(app, false)
         _accountState.update {
             it.copy(
+                emailVerified = false,
                 isSignedIn = false,
                 isDeviceStepDone = false,
                 isAuthBusy = false,
-                authError = null
+                authError = null,
+                showOtpDialog = false,
+                otpSent = false,
+                otpDeliveryMode = null,
+                otpTestCode = null,
+                otpError = null
             )
+        }
+    }
+
+    // Email OTP Verification Controls (Brevo-ready, test_mode fallback until BREVO_API_KEY is set)
+    fun openEmailOtpDialog() {
+        val email = _accountState.value.ownerEmail.trim()
+        if (email.isBlank()) {
+            _accountState.update { it.copy(statusBanner = "No email address found on this account.") }
+            return
+        }
+        val shouldAutoSend = !_accountState.value.otpSent
+        _accountState.update { it.copy(showOtpDialog = true, otpError = null) }
+        if (shouldAutoSend) {
+            sendEmailVerificationOtp()
+        }
+    }
+
+    fun sendEmailVerificationOtp() {
+        val email = _accountState.value.ownerEmail.trim()
+        if (email.isBlank()) {
+            _accountState.update { it.copy(otpError = "No email address set.") }
+            return
+        }
+        viewModelScope.launch {
+            _accountState.update { it.copy(isOtpBusy = true, otpError = null) }
+            val token = AppSettingsStore.getAuthToken(app)
+            val res = cloudClient.sendEmailOtp(_cloudState.value.cloudBaseUrl, email, token)
+            res.onSuccess { dto ->
+                _accountState.update {
+                    it.copy(
+                        isOtpBusy = false,
+                        otpSent = true,
+                        otpDeliveryMode = dto.delivery,
+                        otpTestCode = dto.testOtp,
+                        otpError = null
+                    )
+                }
+            }.onFailure { err ->
+                _accountState.update {
+                    it.copy(
+                        isOtpBusy = false,
+                        otpError = err.message ?: "Failed to send OTP. Check internet connection."
+                    )
+                }
+            }
+        }
+    }
+
+    fun verifyEmailOtpCode(code: String) {
+        val cleanCode = code.filter { it.isDigit() }
+        val email = _accountState.value.ownerEmail.trim()
+        if (cleanCode.length != 6) {
+            _accountState.update { it.copy(otpError = "Enter the 6-digit OTP code.") }
+            return
+        }
+        viewModelScope.launch {
+            _accountState.update { it.copy(isOtpBusy = true, otpError = null) }
+            val token = AppSettingsStore.getAuthToken(app)
+            val res = cloudClient.verifyEmailOtp(_cloudState.value.cloudBaseUrl, email, cleanCode, token)
+            res.onSuccess { dto ->
+                if (dto.verified) {
+                    AppSettingsStore.setEmailVerified(app, true)
+                    _accountState.update {
+                        it.copy(
+                            emailVerified = true,
+                            isOtpBusy = false,
+                            showOtpDialog = false,
+                            otpSent = false,
+                            otpDeliveryMode = null,
+                            otpTestCode = null,
+                            otpError = null,
+                            statusBanner = "Email verified successfully!"
+                        )
+                    }
+                } else {
+                    _accountState.update { it.copy(isOtpBusy = false, otpError = "Invalid OTP code.") }
+                }
+            }.onFailure { err ->
+                _accountState.update {
+                    it.copy(
+                        isOtpBusy = false,
+                        otpError = err.message ?: "Verification failed. Please try again."
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissOtpDialog() {
+        _accountState.update { it.copy(showOtpDialog = false, otpError = null) }
+    }
+
+    // Cloudflare In-App Updater Controls
+    fun checkForUpdates(silent: Boolean = false) {
+        val installed = AppUpdateManager.getInstalledVersion(app)
+        viewModelScope.launch {
+            _updateState.update {
+                it.copy(
+                    installedVersion = installed,
+                    isChecking = true,
+                    error = if (silent) it.error else null,
+                    statusMessage = if (silent) it.statusMessage else "Checking Cloudflare for updates…"
+                )
+            }
+            val res = AppUpdateManager.fetchLatestRelease(_cloudState.value.cloudBaseUrl)
+            res.onSuccess { release ->
+                val isNewer = release.versionCode > installed.versionCode
+                _updateState.update {
+                    it.copy(
+                        isChecking = false,
+                        availableRelease = if (isNewer) release else null,
+                        showDialog = if (isNewer) true else it.showDialog,
+                        statusMessage = if (isNewer) {
+                            "Update available: v${release.versionName} (build ${release.versionCode})"
+                        } else {
+                            "You're on the latest version (v${installed.versionName})"
+                        },
+                        error = null
+                    )
+                }
+            }.onFailure { err ->
+                _updateState.update {
+                    it.copy(
+                        isChecking = false,
+                        statusMessage = if (silent) it.statusMessage else null,
+                        error = if (silent) null else (err.message ?: "Could not reach update server.")
+                    )
+                }
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate() {
+        val release = _updateState.value.availableRelease ?: return
+        if (_updateState.value.isDownloading) return
+        viewModelScope.launch {
+            _updateState.update {
+                it.copy(isDownloading = true, downloadProgress = 0f, error = null)
+            }
+            val res = AppUpdateManager.downloadApk(app, release.apkUrl) { progress ->
+                _updateState.update { it.copy(downloadProgress = progress) }
+            }
+            res.onSuccess { apkFile ->
+                val launched = runCatching {
+                    AppUpdateManager.launchInstaller(app, apkFile)
+                }.getOrElse { err ->
+                    _updateState.update {
+                        it.copy(
+                            isDownloading = false,
+                            error = "Installer error: ${err.message ?: "Unable to launch package installer"}"
+                        )
+                    }
+                    return@onSuccess
+                }
+                _updateState.update {
+                    it.copy(
+                        isDownloading = false,
+                        downloadProgress = 1f,
+                        showDialog = !launched,
+                        error = if (!launched) {
+                            "Allow 'Install unknown apps' for MAXXLION App in Settings, then tap Update Now again."
+                        } else null,
+                        statusMessage = if (launched) "Opening installer for v${release.versionName}…" else it.statusMessage
+                    )
+                }
+            }.onFailure { err ->
+                _updateState.update {
+                    it.copy(
+                        isDownloading = false,
+                        error = err.message ?: "Download failed. Check internet connection."
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        if (!_updateState.value.isDownloading) {
+            _updateState.update { it.copy(showDialog = false) }
         }
     }
 

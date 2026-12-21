@@ -20,7 +20,20 @@ data class AuthUserDto(
     val phone: String,
     val email: String,
     val ownerName: String,
-    val city: String
+    val city: String,
+    val emailVerified: Boolean = false
+)
+
+data class OtpSendResultDto(
+    val email: String,
+    val delivery: String,
+    val testOtp: String?,
+    val message: String?
+)
+
+data class OtpVerifyResultDto(
+    val verified: Boolean,
+    val user: AuthUserDto?
 )
 
 data class AuthResponseDto(
@@ -119,6 +132,73 @@ class CloudSyncClient(private val context: Context) {
         }
     }
 
+    suspend fun sendEmailOtp(
+        baseUrl: String,
+        email: String,
+        token: String
+    ): Result<OtpSendResultDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject().put("email", email)
+            val reqBuilder = Request.Builder()
+                .url("${baseUrl.trimEnd('/')}/api/v1/auth/otp/send")
+                .post(payload.toString().toRequestBody(jsonMedia))
+            if (token.isNotBlank()) reqBuilder.header("Authorization", "Bearer $token")
+            client.newCall(reqBuilder.build()).execute().use { resp ->
+                val text = resp.body?.string().orEmpty()
+                val obj = runCatching { JSONObject(text) }.getOrElse { JSONObject() }
+                if (!resp.isSuccessful) {
+                    throw IOException(obj.optString("error").ifBlank { "HTTP ${resp.code}" })
+                }
+                OtpSendResultDto(
+                    email = obj.optString("email", email),
+                    delivery = obj.optString("delivery", "test_mode"),
+                    testOtp = obj.optString("test_otp").takeIf { it.isNotBlank() },
+                    message = obj.optString("message").takeIf { it.isNotBlank() }
+                )
+            }
+        }
+    }
+
+    suspend fun verifyEmailOtp(
+        baseUrl: String,
+        email: String,
+        code: String,
+        token: String
+    ): Result<OtpVerifyResultDto> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject().apply {
+                put("email", email)
+                put("code", code)
+            }
+            val reqBuilder = Request.Builder()
+                .url("${baseUrl.trimEnd('/')}/api/v1/auth/otp/verify")
+                .post(payload.toString().toRequestBody(jsonMedia))
+            if (token.isNotBlank()) reqBuilder.header("Authorization", "Bearer $token")
+            client.newCall(reqBuilder.build()).execute().use { resp ->
+                val text = resp.body?.string().orEmpty()
+                val obj = runCatching { JSONObject(text) }.getOrElse { JSONObject() }
+                if (!resp.isSuccessful) {
+                    throw IOException(obj.optString("error").ifBlank { "HTTP ${resp.code}" })
+                }
+                val uObj = obj.optJSONObject("user")
+                val userDto = uObj?.let {
+                    AuthUserDto(
+                        id = it.optString("id"),
+                        phone = it.optString("phone"),
+                        email = it.optString("email"),
+                        ownerName = it.optString("owner_name"),
+                        city = it.optString("city", AppSettingsStore.DEFAULT_CITY),
+                        emailVerified = it.optBoolean("email_verified", true)
+                    )
+                }
+                OtpVerifyResultDto(
+                    verified = obj.optBoolean("verified", false),
+                    user = userDto
+                )
+            }
+        }
+    }
+
     suspend fun updateProfile(
         baseUrl: String,
         token: String,
@@ -196,7 +276,8 @@ class CloudSyncClient(private val context: Context) {
                     phone = userObj.optString("phone"),
                     email = userObj.optString("email"),
                     ownerName = userObj.optString("owner_name"),
-                    city = userObj.optString("city", AppSettingsStore.DEFAULT_CITY)
+                    city = userObj.optString("city", AppSettingsStore.DEFAULT_CITY),
+                    emailVerified = userObj.optBoolean("email_verified", false)
                 ),
                 deviceSerials = parseDeviceSerials(obj.optJSONArray("devices"))
             )

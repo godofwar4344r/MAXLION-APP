@@ -70,6 +70,7 @@ object AppSettingsStore {
     private const val KEY_OWNER_NAME = "owner_name"
     private const val KEY_OWNER_PHONE = "owner_phone"
     private const val KEY_OWNER_EMAIL = "owner_email"
+    private const val KEY_EMAIL_VERIFIED = "email_verified"
     private const val KEY_PASSWORD_HASH = "account_password_hash"
     private const val KEY_AUTH_TOKEN = "auth_jwt_token"
     private const val KEY_IS_SIGNED_IN = "is_signed_in"
@@ -133,6 +134,13 @@ object AppSettingsStore {
 
     fun setOwnerEmail(context: Context, email: String) {
         prefs(context).edit().putString(KEY_OWNER_EMAIL, email.trim()).apply()
+    }
+
+    fun isEmailVerified(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_EMAIL_VERIFIED, false)
+
+    fun setEmailVerified(context: Context, verified: Boolean) {
+        prefs(context).edit().putBoolean(KEY_EMAIL_VERIFIED, verified).apply()
     }
 
     fun getPasswordHash(context: Context): String =
